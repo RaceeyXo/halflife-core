@@ -1,0 +1,142 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import stats
+
+from halflife.analysis import run_study, write_outputs
+from halflife.dataset import MODEL_COVARIATES
+from halflife.death import life_record
+from halflife.score import SavedModel, status_label
+from halflife.survival import concordance_index, cox_ph, kaplan_meier, logrank_test
+from halflife.synthetic import TRUE_COEF, synthetic_lives
+
+
+# ---------------------------------------------------------------- Kaplan-Meier
+def test_km_hand_example():
+    km = kaplan_meier([1, 2, 2, 3, 4, 5], [1, 1, 0, 1, 0, 1])
+    assert km.timeline.tolist() == [1, 2, 3, 5]
+    assert km.survival == pytest.approx([5 / 6, 2 / 3, 4 / 9, 0.0])
+    assert km.at(0.5) == 1.0 and km.at(2.5) == pytest.approx(2 / 3)
+    assert km.median() == 3
+    lo, hi = km.ci_at(2)
+    assert lo < 2 / 3 < hi
+
+
+def test_km_no_deaths_is_flat():
+    km = kaplan_meier([3, 4, 5], [0, 0, 0])
+    assert km.at(10) == 1.0 and km.median() == float("inf")
+
+
+# ---------------------------------------------------------------- log-rank
+def test_logrank_matches_scipy():
+    rng = np.random.default_rng(1)
+    a, b = rng.exponential(10, 200), rng.exponential(14, 200)
+    ca, cb = rng.random(200) < 0.8, rng.random(200) < 0.8
+    t = np.r_[a, b]
+    e = np.r_[ca, cb].astype(int)
+    g = np.array(["a"] * 200 + ["b"] * 200)
+    ours = logrank_test(t, e, g)
+    ref = stats.logrank(
+        stats.CensoredData(uncensored=a[ca], right=a[~ca]),
+        stats.CensoredData(uncensored=b[cb], right=b[~cb]),
+    )
+    assert ours.statistic == pytest.approx(ref.statistic**2, rel=1e-6)
+    assert ours.p_value == pytest.approx(ref.pvalue, rel=1e-6)
+
+
+# ---------------------------------------------------------------- Cox
+def test_cox_recovers_true_effects():
+    lives = synthetic_lives(n=20_000, seed=3, study_days=400)
+    cox = cox_ph(lives, "duration_days", "event", list(TRUE_COEF), penalizer=0.0)
+    assert cox.converged
+    for name, true in TRUE_COEF.items():
+        est = cox.summary.loc[name, "coef"]
+        se = cox.summary.loc[name, "se"]
+        assert abs(est - true) < 4 * se + 0.03, (name, est, true, se)
+
+
+def test_cox_score_matches_saved_model(tmp_path):
+    lives = synthetic_lives(n=2000, seed=5)
+    result = run_study(lives)
+    write_outputs(result, lives, tmp_path)
+    model = SavedModel.load(tmp_path / "model.json")
+    cox = cox_ph(lives, "duration_days", "event", model.covariates)
+    row = lives.iloc[0]
+    traits = {c: row[c] for c in model.covariates}
+    ours = model.survival_score(traits, age_days=2, horizon_days=7)["p_alive"]
+    ref = cox.conditional_survival(np.array([[traits[c] for c in model.covariates]]), 2, 7)[0]
+    assert ours == pytest.approx(ref, rel=1e-6)
+    assert 0 <= ours <= 1
+
+
+def test_concordance_perfect_and_random():
+    t = np.arange(1, 101, dtype=float)
+    e = np.ones(100, dtype=int)
+    assert concordance_index(t, -t, e) == pytest.approx(1.0)
+    assert concordance_index(t, t, e) == pytest.approx(0.0)
+
+
+# ---------------------------------------------------------------- death rules
+def _hist(close, volume, start="2026-09-01"):
+    dates = pd.date_range(start, periods=len(close), freq="D", tz="UTC")
+    close = np.asarray(close, float)
+    return pd.DataFrame({"date": dates, "open": close, "high": close * 1.1, "low": close * 0.9,
+                         "close": close, "volume_usd": volume})
+
+
+def test_fade_death():
+    vol = [50_000] * 10 + [20] * 10
+    rec = life_record(_hist([1.0] * 20, vol), "2026-09-01T00:00:00Z")
+    assert rec.event == 1 and rec.cause == "fade" and rec.duration_days == 10
+
+
+def test_rug_beats_fade():
+    close = [1.0] * 5 + [0.01] * 15
+    vol = [50_000] * 6 + [0] * 14
+    rec = life_record(_hist(close, vol), "2026-09-01T00:00:00Z")
+    assert rec.event == 1 and rec.cause == "rug" and rec.duration_days == 5
+
+
+def test_slow_collapse():
+    close = np.geomspace(1.0, 0.01, 30)
+    rec = life_record(_hist(close, [50_000] * 30), "2026-09-01T00:00:00Z")
+    assert rec.event == 1 and rec.cause == "collapse"
+
+
+def test_alive_is_censored():
+    rec = life_record(_hist([1.0] * 30, [50_000] * 30), "2026-09-01T00:00:00Z", reserve_usd_now=200_000)
+    assert rec.event == 0 and rec.duration_days == 30
+
+
+def test_recent_quiet_run_not_yet_dead():
+    vol = [50_000] * 20 + [0] * 3  # only 3 quiet days: not enough to call it
+    rec = life_record(_hist([1.0] * 23, vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
+    assert rec.event == 0
+
+
+def test_drained_uses_last_active_day():
+    vol = [50_000] * 8 + [150, 150, 0]
+    rec = life_record(_hist([1.0] * 11, vol), "2026-09-01T00:00:00Z", reserve_usd_now=200)
+    assert rec.event == 1 and rec.cause == "drained" and rec.duration_days == 10
+
+
+# ---------------------------------------------------------------- study + export
+def test_study_exports_valid_json(tmp_path):
+    lives = synthetic_lives(n=3000)
+    result = run_study(lives)
+    hashes = write_outputs(result, lives, tmp_path)
+    study = json.loads((tmp_path / "study.json").read_text())
+    assert study["data_attribution"] == "Data by CoinGecko API"
+    assert set(study["by_dex"]["groups"]) >= {"pumpswap", "raydium"}
+    assert study["by_dex"]["logrank"]["p_value"] < 0.05
+    assert 0.5 < study["validation"]["c_index_test"] <= 1
+    assert len(hashes["study.json"]) == 64
+    assert all(c in study["cox_all"]["model"]["covariates"] for c in MODEL_COVARIATES)
+
+
+def test_status_labels():
+    assert status_label(0.9, is_dead=True) == "dead"
+    assert status_label(0.1, is_dead=False) == "critical"
+    assert status_label(0.6, is_dead=False) == "alive"
