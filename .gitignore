@@ -11,5 +11,5 @@ data/*.parquet
 data/*.csv
 !data/sample/
 data/sample/out/lives.csv
-out/
+/out/
 CLAUDE.md
