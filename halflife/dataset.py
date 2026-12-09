@@ -31,6 +31,7 @@ MODEL_COVARIATES = [
     "dex_pumpswap",
     "dex_raydium",
     "dex_meteora",
+    "dex_stonkfun",
     "weekend_launch",
 ]
 
@@ -45,7 +46,7 @@ def volume_band(day1_volume: float | None, spec: CohortSpec = DEFAULT_COHORTS) -
 
 def dex_family(dex_id: str) -> str:
     d = (dex_id or "").lower()
-    for family in ("pumpswap", "pump-fun", "raydium", "meteora", "orca"):
+    for family in ("pumpswap", "pump-fun", "raydium", "meteora", "orca", "stonkfun"):
         if family in d:
             return "pumpswap" if family in ("pumpswap", "pump-fun") else family
     return "other"
@@ -59,7 +60,7 @@ def add_traits(df: pd.DataFrame) -> pd.DataFrame:
     out["launch_month"] = created.dt.strftime("%Y-%m")
     out["weekend_launch"] = created.dt.dayofweek.isin([5, 6]).astype(int)
     out["dex_family"] = out["dex"].map(dex_family)
-    for fam in ("pumpswap", "raydium", "meteora"):
+    for fam in ("pumpswap", "raydium", "meteora", "stonkfun"):
         out[f"dex_{fam}"] = (out["dex_family"] == fam).astype(int)
     out["quote_is_stable"] = out["quote_mint"].isin([USDC_MINT, USDT_MINT]).astype(int)
     out["log_day1_volume"] = np.log10(out["day1_volume_usd"].fillna(0).clip(lower=0) + 1)

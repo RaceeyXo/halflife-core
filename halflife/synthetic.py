@@ -16,6 +16,7 @@ TRUE_COEF = {
     "dex_pumpswap": 0.50,
     "dex_raydium": 0.10,
     "dex_meteora": -0.20,
+    "dex_stonkfun": -0.40,  # illustrative only; real effect comes from the fit
     "weekend_launch": 0.15,
 }
 
@@ -24,7 +25,7 @@ def synthetic_lives(n: int = 3000, seed: int = 7, study_days: int = 120) -> pd.D
     rng = np.random.default_rng(seed)
     end = pd.Timestamp("2026-12-01", tz="UTC")
     created = end - pd.to_timedelta(rng.uniform(1, study_days, n), unit="D")
-    dex = rng.choice(["pumpswap", "raydium", "meteora", "orca"], n, p=[0.55, 0.25, 0.12, 0.08])
+    dex = rng.choice(["pumpswap", "raydium", "meteora", "orca", "stonkfun"], n, p=[0.53, 0.25, 0.12, 0.06, 0.04])
     stable = rng.random(n) < 0.12
     day1_volume = 10 ** rng.normal(4.0, 0.9, n)
     day1_range = np.abs(rng.lognormal(0.0, 0.8, n))
