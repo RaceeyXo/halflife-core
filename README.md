@@ -22,9 +22,11 @@ written from 8 Dec 2026.
 
 1. **Capture births while they are young.** `GET /onchain/pools/megafilter` with
    `pool_created_hour_min/max` lists Solana pools born in a time window, but it stops
-   listing pools as they go inactive. Measured on 9 Dec 2026, births listed per minute fall
-   about 30% between day 1 and day 3, 75% by day 7 and 99% by day 30. A cohort read from
-   Megafilter weeks later is mostly survivors. So `capture` runs every hour, fully pages
+   listing pools as they go inactive. Against a cohort 2-24 hours old, births listed per
+   minute were down 45-75% by day 7 and 99% by day 30 (single one-hour windows on 9 and 10
+   Dec 2026; day 3 ranged from -30% to +15%, within the swing of launch rates between
+   hours). A cohort read from Megafilter weeks later is mostly survivors.
+   `scripts/day1_check.py` re-measures this. So `capture` runs every hour, fully pages
    each hour of births while it is 1-3 hours old, and appends every pool to a birth
    registry (`data/registry.csv`) with the age at which it was seen. Only pools captured
    within 24 hours of birth enter the study. Each token is represented by its earliest pool.

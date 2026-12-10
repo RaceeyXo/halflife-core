@@ -110,8 +110,8 @@ def capture_births(
     """Every Solana pool Megafilter lists as born in each one-hour window between
     `hours_ago_from` and `hours_ago_to`, newest window first, read live and fully paged.
 
-    Megafilter stops listing pools as they go inactive: measured on 9 Dec 2026, births
-    listed per minute fall about 30% from day 1 to day 3, 75% by day 7 and 99% by day 30. So a cohort must be captured while it is young and
+    Megafilter stops listing pools as they go inactive: on 9-10 Dec 2026, births listed per
+    minute were down 45-75% by day 7 and 99% by day 30 (scripts/day1_check.py re-measures). So a cohort must be captured while it is young and
     then followed by pool address (pool OHLCV keeps serving dropped pools). Each record
     keeps the age at which it was captured, so a study can admit only pools captured
     before the dropping starts.
