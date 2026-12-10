@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T17:52:06+00:00",
+  "generated_at": "2026-12-10T19:01:02+00:00",
   "data_attribution": "Data by CoinGecko API",
   "rules": {
     "min_daily_volume_usd": 100.0,
@@ -8,10 +8,16 @@
     "rug_one_day_drop": 0.8,
     "min_liquidity_usd": 1000.0
   },
+  "model_spec": {
+    "min_trait_tokens": 10,
+    "min_trait_deaths": 5
+  },
+  "traits_left_out": {},
   "overall": {
     "n": 3000,
     "deaths": 2601,
     "censored": 399,
+    "max_follow_up_days": 118.9,
     "median_days": 6.9,
     "median_ci": [
       6.4,
@@ -2853,6 +2859,7 @@
         "n": 356,
         "deaths": 282,
         "censored": 74,
+        "max_follow_up_days": 118.9,
         "median_days": 11.8,
         "median_ci": [
           9.2,
@@ -4138,6 +4145,7 @@
         "n": 179,
         "deaths": 147,
         "censored": 32,
+        "max_follow_up_days": 108.1,
         "median_days": 8.8,
         "median_ci": [
           5.6,
@@ -4863,6 +4871,7 @@
         "n": 1629,
         "deaths": 1490,
         "censored": 139,
+        "max_follow_up_days": 117.9,
         "median_days": 5.1,
         "median_ci": [
           4.5,
@@ -7387,6 +7396,7 @@
         "n": 722,
         "deaths": 609,
         "censored": 113,
+        "max_follow_up_days": 114.0,
         "median_days": 8.4,
         "median_ci": [
           7.1,
@@ -9253,6 +9263,7 @@
         "n": 114,
         "deaths": 73,
         "censored": 41,
+        "max_follow_up_days": 114.4,
         "median_days": 30.1,
         "median_ci": [
           17.0,
@@ -9707,6 +9718,7 @@
         "n": 1084,
         "deaths": 924,
         "censored": 160,
+        "max_follow_up_days": 117.9,
         "median_days": 9.4,
         "median_ci": [
           8.0,
@@ -12112,6 +12124,7 @@
         "n": 419,
         "deaths": 313,
         "censored": 106,
+        "max_follow_up_days": 118.9,
         "median_days": 18.6,
         "median_ci": [
           12.9,
@@ -13544,6 +13557,7 @@
         "n": 1497,
         "deaths": 1364,
         "censored": 133,
+        "max_follow_up_days": 115.9,
         "median_days": 4.5,
         "median_ci": [
           4.1,
@@ -15727,6 +15741,7 @@
         "n": 173,
         "deaths": 167,
         "censored": 6,
+        "max_follow_up_days": 118.9,
         "median_days": 8.9,
         "median_ci": [
           6.1,
@@ -16627,6 +16642,7 @@
         "n": 183,
         "deaths": 180,
         "censored": 3,
+        "max_follow_up_days": 112.6,
         "median_days": 10.1,
         "median_ci": [
           7.1,
@@ -17576,6 +17592,7 @@
         "n": 180,
         "deaths": 166,
         "censored": 14,
+        "max_follow_up_days": 105.3,
         "median_days": 7.6,
         "median_ci": [
           4.9,
@@ -18406,6 +18423,7 @@
         "n": 175,
         "deaths": 168,
         "censored": 7,
+        "max_follow_up_days": 98.2,
         "median_days": 7.6,
         "median_ci": [
           5.0,
@@ -19236,6 +19254,7 @@
         "n": 193,
         "deaths": 186,
         "censored": 7,
+        "max_follow_up_days": 91.8,
         "median_days": 6.3,
         "median_ci": [
           3.9,
@@ -20150,6 +20169,7 @@
         "n": 176,
         "deaths": 168,
         "censored": 8,
+        "max_follow_up_days": 84.1,
         "median_days": 4.5,
         "median_ci": [
           3.1,
@@ -20177,9 +20197,9 @@
             "upper": 0.19784011057868658
           },
           "90": {
-            "s": 0.04545454545454551,
-            "lower": 0.02132387699207732,
-            "upper": 0.08348936508281507
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -20917,6 +20937,7 @@
         "n": 172,
         "deaths": 167,
         "censored": 5,
+        "max_follow_up_days": 76.9,
         "median_days": 7.3,
         "median_ci": [
           5.3,
@@ -20944,9 +20965,9 @@
             "upper": 0.23465631938709938
           },
           "90": {
-            "s": 0.027906976744186032,
-            "lower": 0.010030314663346503,
-            "upper": 0.0618445142903391
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -21789,6 +21810,7 @@
         "n": 159,
         "deaths": 150,
         "censored": 9,
+        "max_follow_up_days": 70.5,
         "median_days": 6.4,
         "median_ci": [
           4.1,
@@ -21816,9 +21838,9 @@
             "upper": 0.24601062809357788
           },
           "90": {
-            "s": 0.051886792452830253,
-            "lower": 0.023431688855633716,
-            "upper": 0.09709350051720621
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -22535,6 +22557,7 @@
         "n": 174,
         "deaths": 166,
         "censored": 8,
+        "max_follow_up_days": 63.6,
         "median_days": 6.7,
         "median_ci": [
           5.3,
@@ -22562,9 +22585,9 @@
             "upper": 0.19353663264911042
           },
           "90": {
-            "s": 0.04597701149425294,
-            "lower": 0.021567079904543277,
-            "upper": 0.08441635728063962
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -23330,6 +23353,7 @@
         "n": 178,
         "deaths": 163,
         "censored": 15,
+        "max_follow_up_days": 56.8,
         "median_days": 6.4,
         "median_ci": [
           4.6,
@@ -23357,9 +23381,9 @@
             "upper": 0.25794138800075733
           },
           "90": {
-            "s": 0.0817160367722165,
-            "lower": 0.04678988103453954,
-            "upper": 0.12893415435860975
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -24153,6 +24177,7 @@
         "n": 184,
         "deaths": 163,
         "censored": 21,
+        "max_follow_up_days": 49.4,
         "median_days": 6.6,
         "median_ci": [
           5.2,
@@ -24180,9 +24205,9 @@
             "upper": 0.2910946353531198
           },
           "90": {
-            "s": 0.10532001080205224,
-            "lower": 0.06397238490711676,
-            "upper": 0.1584040738910151
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -24948,6 +24973,7 @@
         "n": 175,
         "deaths": 156,
         "censored": 19,
+        "max_follow_up_days": 43.0,
         "median_days": 6.4,
         "median_ci": [
           4.4,
@@ -24975,9 +25001,9 @@
             "upper": 0.21174804184152995
           },
           "90": {
-            "s": 0.1006151742993849,
-            "lower": 0.05995999835053834,
-            "upper": 0.15350233276899006
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -25701,6 +25727,7 @@
         "n": 192,
         "deaths": 158,
         "censored": 34,
+        "max_follow_up_days": 35.9,
         "median_days": 7.4,
         "median_ci": [
           5.4,
@@ -25728,9 +25755,9 @@
             "upper": 0.25056414242913616
           },
           "90": {
-            "s": 0.1648797920727745,
-            "lower": 0.11269349534154365,
-            "upper": 0.22574968996845537
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -26447,6 +26474,7 @@
         "n": 182,
         "deaths": 143,
         "censored": 39,
+        "max_follow_up_days": 28.8,
         "median_days": 5.8,
         "median_ci": [
           4.6,
@@ -26469,14 +26497,14 @@
             "upper": 0.5428851072747988
           },
           "30": {
-            "s": 0.20303121248499412,
-            "lower": 0.14390899523383494,
-            "upper": 0.26946327752721577
+            "s": null,
+            "lower": null,
+            "upper": null
           },
           "90": {
-            "s": 0.20303121248499412,
-            "lower": 0.14390899523383494,
-            "upper": 0.26946327752721577
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -27067,6 +27095,7 @@
         "n": 156,
         "deaths": 118,
         "censored": 38,
+        "max_follow_up_days": 22.0,
         "median_days": 6.6,
         "median_ci": [
           4.2,
@@ -27089,14 +27118,14 @@
             "upper": 0.5310427138788807
           },
           "30": {
-            "s": 0.23396066184527722,
-            "lower": 0.16874617735129974,
-            "upper": 0.3054864353233187
+            "s": null,
+            "lower": null,
+            "upper": null
           },
           "90": {
-            "s": 0.23396066184527722,
-            "lower": 0.16874617735129974,
-            "upper": 0.3054864353233187
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -27554,6 +27583,7 @@
         "n": 181,
         "deaths": 108,
         "censored": 73,
+        "max_follow_up_days": 14.9,
         "median_days": 6.6,
         "median_ci": [
           4.4,
@@ -27576,14 +27606,14 @@
             "upper": 0.5674884491554412
           },
           "30": {
-            "s": 0.3666202528115533,
-            "lower": 0.28877295182671747,
-            "upper": 0.4445872529148415
+            "s": null,
+            "lower": null,
+            "upper": null
           },
           "90": {
-            "s": 0.3666202528115533,
-            "lower": 0.28877295182671747,
-            "upper": 0.4445872529148415
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [
@@ -27999,6 +28029,7 @@
         "n": 167,
         "deaths": 74,
         "censored": 93,
+        "max_follow_up_days": 7.8,
         "median_days": 6.0,
         "median_ci": [
           4.5,
@@ -28021,14 +28052,14 @@
             "upper": 0.4902517282506028
           },
           "30": {
-            "s": 0.36485967069981157,
-            "lower": 0.24025178985930298,
-            "upper": 0.4902517282506028
+            "s": null,
+            "lower": null,
+            "upper": null
           },
           "90": {
-            "s": 0.36485967069981157,
-            "lower": 0.24025178985930298,
-            "upper": 0.4902517282506028
+            "s": null,
+            "lower": null,
+            "upper": null
           }
         },
         "curve": [

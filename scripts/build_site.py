@@ -45,14 +45,14 @@ def main() -> None:
                 "measured_at": measured.isoformat(timespec="minutes"),
                 "by_age": report["retention_by_age"],
             }
-    (out / "retention.json").write_text(json.dumps(retention, indent=2))
+    (out / "retention.json").write_bytes(json.dumps(retention, indent=2).encode("utf-8"))
 
     meta = {
         "study_sha256": digest,
         "memo_tx": args.memo_tx,
         "built_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
     }
-    (out / "meta.json").write_text(json.dumps(meta, indent=2))
+    (out / "meta.json").write_bytes(json.dumps(meta, indent=2).encode("utf-8"))
     print(f"site data written to {out}; sha256(study.json) = {digest}")
 
 

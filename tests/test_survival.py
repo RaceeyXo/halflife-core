@@ -183,3 +183,15 @@ def test_small_traits_left_out_and_tiny_dex_baseline_folded():
     assert "quote_is_stable" in out and "quote_is_stable" not in kept
     assert "dex_pumpswap" in out and "baseline" in out["dex_pumpswap"]  # largest folded in
     assert kept == ["log_day1_volume", "dex_meteora"]
+
+
+def test_published_files_are_byte_stable(tmp_path):
+    """The study hash goes on Solana, so the file must hash the same on every OS: no CRLF."""
+    import hashlib
+
+    lives = synthetic_lives(n=300, seed=3)
+    hashes = write_outputs(run_study(lives), lives, tmp_path)
+    for name in ("study.json", "lives.csv"):
+        raw = (tmp_path / name).read_bytes()
+        assert b"\r" not in raw
+        assert hashes[name] == hashlib.sha256(raw).hexdigest()

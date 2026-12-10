@@ -1,0 +1,5 @@
+# Published data files are hashed (the study's SHA-256 goes on Solana), so git must store
+# and serve them byte for byte: no line-ending conversion.
+docs/data/** -text
+data/sample/out/** -text
+data/sample/*.csv -text

@@ -205,10 +205,12 @@ def run_study(
 def write_outputs(result: dict[str, Any], lives: pd.DataFrame, out_dir: Path) -> dict[str, str]:
     """Write study.json, model.json and lives.csv, and return their SHA-256 hashes.
     The study hash is what goes into the weekly Solana Memo attestation."""
+    # Written as exact bytes with "\n" line ends: write_text and to_csv would use "\r\n" on
+    # Windows, and the published hash must match the file anyone downloads on any OS.
     out_dir.mkdir(parents=True, exist_ok=True)
     study = json.dumps(_clean(result), indent=2, default=str, allow_nan=False)
-    (out_dir / "study.json").write_text(study)
+    (out_dir / "study.json").write_bytes(study.encode("utf-8"))
     if "cox_all" in result:
-        (out_dir / "model.json").write_text(json.dumps(result["cox_all"]["model"]))
-    lives.to_csv(out_dir / "lives.csv", index=False)
+        (out_dir / "model.json").write_bytes(json.dumps(result["cox_all"]["model"]).encode("utf-8"))
+    lives.to_csv(out_dir / "lives.csv", index=False, lineterminator="\n")
     return {name: hashlib.sha256((out_dir / name).read_bytes()).hexdigest() for name in ("study.json", "lives.csv")}

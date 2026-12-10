@@ -88,7 +88,7 @@ def cmd_sample(args) -> None:
     lives = synthetic_lives(n=args.n, seed=args.seed)
     path = Path(args.out)
     path.parent.mkdir(parents=True, exist_ok=True)
-    lives.to_csv(path, index=False)
+    lives.to_csv(path, index=False, lineterminator="\n")
     print(f"wrote {len(lives)} synthetic lives to {path} (NOT real data)")
 
 
