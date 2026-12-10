@@ -191,22 +191,43 @@ def pool_daily_history(
     censored at its last trade instead of dead by the fade rule.
     Returns columns: date (UTC, normalised), open, high, low, close, volume_usd.
     """
+    until_ts = _cutoff(until_ts)
+    raw = pool_candles(client, pool_address, created_at, until_ts=until_ts, use_cache=use_cache)
+    return raw if raw.empty else fill_quiet_days(raw, until_ts)
+
+
+def _cutoff(until_ts: int | None) -> int:
     # Default to today's UTC midnight so reruns on the same day hit the cache.
-    until_ts = int(until_ts or (int(time.time()) // DAY) * DAY)
+    return int(until_ts or (int(time.time()) // DAY) * DAY)
+
+
+def pool_candles(
+    client: CoinGeckoClient,
+    pool_address: str,
+    created_at: str | None = None,
+    *,
+    until_ts: int | None = None,
+    token: str | None = None,
+    use_cache: bool = True,
+) -> pd.DataFrame:
+    """The daily candles CoinGecko has for a pool before `until_ts`, unfilled. With `token`,
+    prices are for that token (base or quote side of the pool)."""
+    until_ts = _cutoff(until_ts)
     birth_ts = int(pd.Timestamp(created_at).timestamp()) if created_at else 0
     rows: list[list[float]] = []
     before = until_ts
     for _ in range(40):  # 40 x 6 months is far more than any Solana pool's life
+        params = {
+            "aggregate": 1,
+            "before_timestamp": before,
+            "limit": 1000,
+            "currency": "usd",
+            "include_empty_intervals": "true",
+        }
+        if token:
+            params["token"] = token
         body = client.get(
-            f"/onchain/networks/{config.NETWORK}/pools/{pool_address}/ohlcv/day",
-            {
-                "aggregate": 1,
-                "before_timestamp": before,
-                "limit": 1000,
-                "currency": "usd",
-                "include_empty_intervals": "true",
-            },
-            use_cache=use_cache,
+            f"/onchain/networks/{config.NETWORK}/pools/{pool_address}/ohlcv/day", params, use_cache=use_cache
         )
         batch = ((body.get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []
         if not batch:
@@ -224,9 +245,51 @@ def pool_daily_history(
     if birth_ts:
         df = df[df["ts"] >= birth_ts - DAY]
     df = df[df["ts"] < until_ts]
-    if df.empty:
+    return df[["date", "open", "high", "low", "close", "volume_usd"]].reset_index(drop=True)
+
+
+def token_pools(client: CoinGeckoClient, mint: str) -> list[tuple[str, str]]:
+    """(pool address, created_at) for the token's top pools on any DEX, including pools
+    born after it graduated from its launchpad."""
+    body = client.get(f"/onchain/networks/{config.NETWORK}/tokens/{mint}/pools", {"page": 1}, use_cache=False, write_cache=False)
+    out = []
+    for item in body.get("data") or []:
+        attrs = item.get("attributes", {})
+        addr = attrs.get("address") or _strip_network(item.get("id"))
+        if addr:
+            out.append((addr, attrs.get("pool_created_at") or ""))
+    return out
+
+
+def token_daily_history(
+    client: CoinGeckoClient,
+    mint: str,
+    pool_addresses: list[str],
+    created_at: str | None = None,
+    *,
+    until_ts: int | None = None,
+    use_cache: bool = True,
+) -> pd.DataFrame:
+    """One daily history for a token across all its pools.
+
+    Launchpad tokens move pools when they graduate (pump-fun to pumpswap, meteora-dbc to
+    meteora-damm-v2, ...), after which the launch pool goes quiet. Judged on its launch pool
+    alone, every graduate would look dead. Daily volume is summed over pools; the day's
+    price and range come from that day's busiest pool, priced in the token itself.
+    """
+    until_ts = _cutoff(until_ts)
+    parts = [
+        pool_candles(client, addr, created_at, until_ts=until_ts, token=mint, use_cache=use_cache)
+        for addr in dict.fromkeys(pool_addresses)
+    ]
+    parts = [p for p in parts if not p.empty]
+    if not parts:
         return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume_usd"])
-    return fill_quiet_days(df[["date", "open", "high", "low", "close", "volume_usd"]], until_ts)
+    allc = pd.concat(parts, ignore_index=True)
+    allc[["open", "high", "low", "close", "volume_usd"]] = allc[["open", "high", "low", "close", "volume_usd"]].astype(float)
+    busiest = allc.loc[allc.groupby("date")["volume_usd"].idxmax()].set_index("date")
+    busiest["volume_usd"] = allc.groupby("date")["volume_usd"].sum()
+    return fill_quiet_days(busiest.reset_index(), until_ts)
 
 
 def fill_quiet_days(df: pd.DataFrame, until_ts: int) -> pd.DataFrame:

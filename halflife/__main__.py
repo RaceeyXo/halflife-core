@@ -21,7 +21,7 @@ from . import config, registry
 from .analysis import run_study, write_outputs
 from .client import CoinGeckoClient
 from .dataset import build_lives, first_pool_per_token, select_columns
-from .fetch import current_reserves, discover_cohort, iter_capture_windows
+from .fetch import discover_cohort, iter_capture_windows
 from .score import SavedModel
 
 
@@ -54,15 +54,12 @@ def cmd_collect(args) -> None:
     else:
         pools = discover_cohort(client, args.from_hours, args.to_hours, window_hours=args.window_hours)
         logging.info("discovered %d pools", len(pools))
+    known_pools = pools.groupby("base_mint")["pool_address"].apply(list).to_dict() if not pools.empty else {}
     pools = first_pool_per_token(pools)
-    if args.registry and not pools.empty:
-        # The registry holds liquidity at capture; the drained rule needs today's.
-        reserves = current_reserves(client, pools["pool_address"].tolist())
-        pools["reserve_usd_now"] = pools["pool_address"].map(reserves)
     if args.limit:
         pools = pools.head(args.limit)
     pools.to_csv(config.DATA_DIR / "pools.csv", index=False)
-    lives = build_lives(pools, client, with_mint_check=args.mint_check)
+    lives = build_lives(pools, client, known_pools=known_pools, with_mint_check=args.mint_check)
     select_columns(lives, extra=["mint_authority_set", "freeze_authority_set", "age_hours_at_capture"]).to_csv(
         config.DATA_DIR / "lives.csv", index=False
     )

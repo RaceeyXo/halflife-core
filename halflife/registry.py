@@ -50,9 +50,16 @@ def in_sample(key: str, fraction: float) -> bool:
 def study_pools(
     registry: pd.DataFrame, max_capture_age_hours: float, sample_fraction: float
 ) -> pd.DataFrame:
-    """Pools eligible for follow-up: captured young enough that Megafilter had not yet
-    dropped any of their cohort, then sampled by token."""
+    """All registry pools of the tokens eligible for follow-up. A token is eligible when its
+    earliest pool (its launch) was captured young enough that Megafilter had not yet
+    dropped any of its cohort, and its mint falls in the hash sample. Deciding per token,
+    not per pool, keeps a young graduation pool from standing in for an old token's birth."""
     if registry.empty:
         return registry
-    young = registry[registry["age_hours_at_capture"] <= max_capture_age_hours]
-    return young[young["base_mint"].map(lambda m: in_sample(m, sample_fraction))].reset_index(drop=True)
+    created = pd.to_datetime(registry["created_at"], utc=True, errors="coerce")
+    launch = registry.assign(_c=created).sort_values("_c").drop_duplicates("base_mint")
+    ok = launch[
+        (launch["age_hours_at_capture"] <= max_capture_age_hours)
+        & launch["base_mint"].map(lambda m: in_sample(m, sample_fraction))
+    ]["base_mint"]
+    return registry[registry["base_mint"].isin(set(ok))].reset_index(drop=True)

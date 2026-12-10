@@ -103,6 +103,7 @@ def test_study_pools_filters_capture_age_and_samples_deterministically():
         {
             "pool_address": [f"P{i}" for i in range(4000)],
             "base_mint": [f"M{i}" for i in range(4000)],
+            "created_at": ["2026-12-09T10:00:00Z"] * 4000,
             "age_hours_at_capture": [10.0] * 3000 + [80.0] * 1000,
         }
     )
@@ -112,3 +113,81 @@ def test_study_pools_filters_capture_age_and_samples_deterministically():
     assert list(a["pool_address"]) == list(b["pool_address"])
     assert 0.2 < len(a) / 3000 < 0.3
     assert len(registry.study_pools(reg, 48, 1.0)) == 3000
+
+
+def test_study_pools_decides_per_token_by_launch_pool():
+    """A young graduation pool must not make an old token eligible, and an eligible token
+    keeps all its pools."""
+    reg = pd.DataFrame(
+        {
+            "pool_address": ["OLD_LAUNCH", "OLD_GRAD", "NEW_LAUNCH", "NEW_GRAD"],
+            "base_mint": ["OLD", "OLD", "NEW", "NEW"],
+            "created_at": ["2026-12-01T00:00:00Z", "2026-12-09T00:00:00Z", "2026-12-09T00:00:00Z", "2026-12-09T05:00:00Z"],
+            "age_hours_at_capture": [200.0, 2.0, 2.0, 1.5],
+        }
+    )
+    out = registry.study_pools(reg, 24, 1.0)
+    assert sorted(out["pool_address"]) == ["NEW_GRAD", "NEW_LAUNCH"]
+
+
+def _ohlcv_handler(candles_by_pool, listed_by_mint, reserves):
+    def handler(path, params):
+        if path.endswith("/pools") and "/tokens/" in path:
+            mint = path.split("/tokens/")[1].split("/")[0]
+            return {"data": [{"attributes": {"address": a, "pool_created_at": c}} for a, c in listed_by_mint.get(mint, [])]}
+        if "/pools/multi/" in path:
+            addrs = path.split("/pools/multi/")[1].split(",")
+            return {"data": [{"attributes": {"address": a, "reserve_in_usd": str(reserves[a])}} for a in addrs if a in reserves]}
+        if "ohlcv/day" in path:
+            pool = path.split("/pools/")[1].split("/")[0]
+            first = params["before_timestamp"] == UNTIL
+            return {"data": {"attributes": {"ohlcv_list": candles_by_pool.get(pool, []) if first else []}}}
+        raise AssertionError(path)
+
+    return handler
+
+
+UNTIL = int(pd.Timestamp("2026-12-12", tz="UTC").timestamp())
+
+
+def _launch(pool, mint, created, dex="pump-fun"):
+    return {"pool_address": pool, "pool_name": "X / SOL", "dex": dex, "base_mint": mint,
+            "quote_mint": "So11111111111111111111111111111111111111112", "created_at": created,
+            "reserve_usd_now": 50.0, "fdv_usd_now": None, "volume_24h_usd_now": None, "discovered_at": ""}
+
+
+def test_graduated_token_is_alive_not_faded():
+    """Launch pool goes quiet on graduation day; trading continues on pumpswap."""
+    days = [f"2026-12-{d:02d}" for d in range(1, 12)]
+    curve = [_candle(days[0], 1.0, 20000), _candle(days[1], 2.0, 30000)]  # graduates on day 2
+    amm = [_candle(d, 2.0 + i * 0.1, 50000) for i, d in enumerate(days[1:])]
+    from halflife.dataset import build_lives
+
+    client = FakeClient(_ohlcv_handler(
+        {"CURVE": curve, "AMM": amm},
+        {"GRAD": [("AMM", "2026-12-02T03:00:00Z"), ("CURVE", "2026-12-01T00:10:00Z")]},
+        {"AMM": 80000.0, "CURVE": 0.0},
+    ))
+    pools = pd.DataFrame([_launch("CURVE", "GRAD", "2026-12-01T00:10:00Z")])
+    lives = build_lives(pools, client, until_ts=UNTIL, progress_every=0)
+    row = lives.iloc[0]
+    assert row["event"] == 0 and row["days_observed"] == 11
+    assert row["n_pools"] == 2 and row["reserve_usd_now"] == 80000.0
+    assert row["dex_family"] == "pumpswap" and row["dex"] == "pump-fun"  # launch traits kept
+    assert all(p.get("token") == "GRAD" for path, p, _ in client.calls if "ohlcv" in path)
+
+    # Judged on its launch pool alone, the same token would be dead by fade.
+    alone = build_lives(pools, FakeClient(_ohlcv_handler({"CURVE": curve}, {}, {"CURVE": 0.0})), until_ts=UNTIL, progress_every=0)
+    assert alone.iloc[0]["event"] == 1 and alone.iloc[0]["cause"] == "fade"
+
+
+def test_token_with_older_pool_than_capture_is_left_out():
+    client = FakeClient(_ohlcv_handler(
+        {"P": [_candle("2026-12-05", 1.0, 5000)]},
+        {"M": [("P", "2026-12-05T00:00:00Z"), ("OLDER", "2026-11-01T00:00:00Z")]},
+        {"P": 5000.0},
+    ))
+    from halflife.dataset import build_lives
+
+    lives = build_lives(pd.DataFrame([_launch("P", "M", "2026-12-05T00:00:00Z")]), client, until_ts=UNTIL, progress_every=0)
+    assert lives.empty
