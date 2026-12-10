@@ -7,6 +7,7 @@ from scipy import stats
 
 from halflife.analysis import run_study, write_outputs
 from halflife.dataset import MODEL_COVARIATES
+from halflife.config import DEFAULT_RULES
 from halflife.death import life_record
 from halflife.score import SavedModel, status_label
 from halflife.survival import concordance_index, cox_ph, kaplan_meier, logrank_test
@@ -111,9 +112,13 @@ def test_alive_is_censored():
 
 
 def test_recent_quiet_run_not_yet_dead():
-    vol = [50_000] * 20 + [0] * 3  # only 3 quiet days: not enough to call it
-    rec = life_record(_hist([1.0] * 23, vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
+    q = DEFAULT_RULES.quiet_days
+    vol = [50_000] * 20 + [0] * (q - 1)  # one quiet day short: not enough to call it
+    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
     assert rec.event == 0
+    vol = [50_000] * 20 + [0] * q  # a full quiet run: dead on its first day
+    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
+    assert rec.event == 1 and rec.cause == "fade" and rec.duration_days == 20
 
 
 def test_drained_uses_last_active_day():

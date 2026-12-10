@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-09T17:52:35+00:00",
+  "generated_at": "2026-12-10T17:52:06+00:00",
   "data_attribution": "Data by CoinGecko API",
   "rules": {
     "min_daily_volume_usd": 100.0,
-    "quiet_days": 7,
+    "quiet_days": 3,
     "collapse_fraction": 0.05,
     "rug_one_day_drop": 0.8,
     "min_liquidity_usd": 1000.0

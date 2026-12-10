@@ -37,8 +37,11 @@ class DeathRules:
     """A token is dead on the first day that any rule fires. Death is permanent."""
 
     # Rule 1 (fade): daily USD volume below this for `quiet_days` days in a row.
+    # 3 days, not 7, so fade deaths among cohorts captured from 9 Dec 2026 can be observed
+    # before the 15 Dec cut-off. Cost, measured on 265 older pools: 10% of pools quiet for
+    # 3 days later had 3+ days over $1,000, against 5% after 7 quiet days.
     min_daily_volume_usd: float = 100.0
-    quiet_days: int = 7
+    quiet_days: int = 3
     # Rule 2 (collapse): close price at or below this fraction of the running peak close.
     collapse_fraction: float = 0.05
     # A collapse counts as a rug when the price falls this far within a single day.

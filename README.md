@@ -34,7 +34,10 @@ written from 8 Dec 2026.
    days are filled with zero volume at the last close up to the data cut-off. Today's
    liquidity comes from `/onchain/networks/solana/pools/multi/{addresses}`.
 3. **Apply the death rules** (all published, all parameters in `halflife/config.py`):
-   - **fade:** daily volume under $100 for 7 days in a row; death is the first quiet day.
+   - **fade:** daily volume under $100 for 3 days in a row; death is the first quiet day.
+     Three days rather than seven so that fade deaths among cohorts captured from 9 Dec 2026
+     are observable before the 15 Dec cut-off. The cost, measured on 265 older pools: 10% of
+     pools quiet for 3 days later traded over $1,000 on 3+ days, against 5% after 7 days.
    - **collapse:** close at or below 5% of its running peak.
    - **rug:** a collapse in which the price fell 80% or more in one day.
    - **drained:** liquidity today under $1,000 with no other rule fired; death is the day
