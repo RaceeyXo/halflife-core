@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .config import DEFAULT_RULES, DeathRules
+from .config import DEFAULT_MODEL, DEFAULT_RULES, DeathRules, ModelSpec
 from .dataset import MODEL_COVARIATES
 from .survival import (
     CoxResult,
@@ -123,17 +123,60 @@ def cox_payload(cox: CoxResult) -> dict[str, Any]:
     }
 
 
+def _side_ok(mask: pd.Series, events: pd.Series, spec: ModelSpec) -> bool:
+    return int(mask.sum()) >= spec.min_trait_tokens and int(events[mask].sum()) >= spec.min_trait_deaths
+
+
+def select_covariates(
+    lives: pd.DataFrame, covariates: list[str], spec: ModelSpec = DEFAULT_MODEL
+) -> tuple[list[str], dict[str, str]]:
+    """Traits the data can support, and the reason each other trait was left out.
+
+    A yes/no trait needs `min_trait_tokens` tokens and `min_trait_deaths` deaths on each
+    side. The DEX dummies share one baseline (every family without a dummy); if that
+    baseline is too small, the largest DEX family is folded into it instead, because every
+    DEX effect is measured against the baseline."""
+    events = lives["event"].astype(int)
+    kept: list[str] = []
+    left_out: dict[str, str] = {}
+    for c in covariates:
+        if c not in lives.columns or lives[c].nunique() < 2:
+            left_out[c] = "no variation"
+            continue
+        if set(lives[c].dropna().unique()) <= {0, 1}:
+            ok = _side_ok(lives[c] == 1, events, spec)
+            if not c.startswith("dex_"):  # DEX dummies share a baseline, checked below
+                ok = ok and _side_ok(lives[c] == 0, events, spec)
+            if not ok:
+                left_out[c] = f"fewer than {spec.min_trait_tokens} tokens or {spec.min_trait_deaths} deaths on one side"
+                continue
+        kept.append(c)
+    dex = [c for c in kept if c.startswith("dex_")]
+    while dex:
+        baseline = ~lives[dex].astype(bool).any(axis=1)
+        if _side_ok(baseline, events, spec):
+            break
+        largest = max(dex, key=lambda c: int(lives[c].sum()))
+        left_out[largest] = "folded into the DEX baseline, which was too small to compare against"
+        dex.remove(largest)
+        kept.remove(largest)
+    return kept, left_out
+
+
 def run_study(
     lives: pd.DataFrame,
     rules: DeathRules = DEFAULT_RULES,
     covariates: list[str] | None = None,
     calibration_horizon: float = 7.0,
+    model_spec: ModelSpec = DEFAULT_MODEL,
 ) -> dict[str, Any]:
-    covariates = [c for c in (covariates or MODEL_COVARIATES) if c in lives.columns and lives[c].nunique() > 1]
+    covariates, left_out = select_covariates(lives, list(covariates or MODEL_COVARIATES), model_spec)
     result: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_attribution": "Data by CoinGecko API",
         "rules": rules.__dict__,
+        "model_spec": model_spec.__dict__,
+        "traits_left_out": left_out,
         "overall": km_summary(lives),
         "by_dex": by_group(lives, "dex_family"),
         "by_volume_band": by_group(lives, "volume_band"),

@@ -19,7 +19,7 @@ from .config import DEFAULT_RULES, DeathRules
 class LifeRecord:
     duration_days: float  # days from birth to death, or to the last observed day if censored
     event: int  # 1 = died, 0 = still alive at the data cut-off (censored)
-    cause: str | None  # "fade", "collapse", "rug", "drained" or None
+    cause: str | None  # "fade", "collapse", "rug", "drained", "stillborn" or None
     birth_date: pd.Timestamp | None
     death_date: pd.Timestamp | None
     days_observed: int
@@ -101,6 +101,11 @@ def life_record(
 
     if candidates:
         idx, cause = min(candidates, key=lambda c: c[0])
+        # A token that never traded the minimum daily volume before it died never really
+        # launched. Same death day; its own cause, so abandoned launches are not read as
+        # rugs or drains.
+        if not (volume[: idx + 1] >= rules.min_daily_volume_usd).any():
+            cause = "stillborn"
         death_day = int(day_index[idx])
         # A token that dies on its first day lived a fraction of a day, not zero.
         duration = max(float(death_day), 0.5)

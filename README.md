@@ -42,6 +42,8 @@ written from 8 Dec 2026.
    - **rug:** a collapse in which the price fell 80% or more in one day.
    - **drained:** liquidity today under $1,000 with no other rule fired; death is the day
      after the last day with real volume.
+   - **stillborn:** a death by any rule above, in a token that never had a $100 day before
+     it died. It never really launched; the death day is unchanged, only the cause differs.
    A token still alive at the cut-off is **right-censored**: it counts as alive for the days
    observed and no more.
 4. **Estimate survival.** Kaplan–Meier curves with 95% Greenwood bands (log(-log)
@@ -53,7 +55,10 @@ written from 8 Dec 2026.
 
 Only traits known on day 1 enter the model (day-1 volume, day-1 price range, quote token,
 DEX, weekend launch). Today's liquidity or holder count would leak the outcome into the
-predictors.
+predictors. A yes/no trait enters only if at least 10 tokens and 5 deaths sit on each side
+of it; the DEX dummies share one baseline group, which must meet the same bar, or the
+largest DEX family is folded into it. Traits left out are listed, with the reason, in
+`study.json` under `traits_left_out`.
 
 ### CoinGecko endpoints used
 

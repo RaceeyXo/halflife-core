@@ -155,3 +155,31 @@ def test_survival_not_reported_past_follow_up():
     assert s["max_follow_up_days"] == 1.0
     assert s["survival_at"]["1"]["s"] == pytest.approx(0.75)
     assert all(s["survival_at"][h]["s"] is None for h in ("3", "7", "30", "90"))
+
+
+def test_never_launched_token_is_stillborn():
+    rec = life_record(_hist([1.0] * 5, [40, 10, 0, 0, 0]), "2026-09-01T00:00:00Z", reserve_usd_now=20)
+    assert rec.event == 1 and rec.cause == "stillborn" and rec.duration_days == 0.5
+
+
+def test_day_zero_rug_with_volume_is_not_stillborn():
+    rec = life_record(_hist([1.0, 0.01, 0.01], [90_000, 0, 0]), "2026-09-01T00:00:00Z", reserve_usd_now=20)
+    assert rec.cause == "rug"
+
+
+def test_small_traits_left_out_and_tiny_dex_baseline_folded():
+    from halflife.analysis import select_covariates
+
+    n = 200
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({
+        "event": (rng.random(n) < 0.5).astype(int),
+        "log_day1_volume": rng.normal(size=n),
+        "quote_is_stable": [1] * 3 + [0] * (n - 3),          # 3 tokens: too few
+        "dex_pumpswap": [1] * 150 + [0] * 50,
+        "dex_meteora": [0] * 150 + [1] * 48 + [0] * 2,         # baseline is only 2 tokens
+    })
+    kept, out = select_covariates(df, ["log_day1_volume", "quote_is_stable", "dex_pumpswap", "dex_meteora"])
+    assert "quote_is_stable" in out and "quote_is_stable" not in kept
+    assert "dex_pumpswap" in out and "baseline" in out["dex_pumpswap"]  # largest folded in
+    assert kept == ["log_day1_volume", "dex_meteora"]
