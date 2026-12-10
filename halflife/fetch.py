@@ -108,7 +108,7 @@ def capture_births(
     max_pages_per_hour: int = 1000,
 ) -> pd.DataFrame:
     """Every Solana pool Megafilter lists as born in each one-hour window between
-    `hours_ago_from` and `hours_ago_to`, oldest window first, read live and fully paged.
+    `hours_ago_from` and `hours_ago_to`, newest window first, read live and fully paged.
 
     Megafilter stops listing pools as they go inactive: measured on 9 Dec 2026, births
     listed per minute fall about 30% from day 1 to day 3, 75% by day 7 and 99% by day 30. So a cohort must be captured while it is young and
@@ -129,9 +129,13 @@ def iter_capture_windows(
     *,
     max_pages_per_hour: int = 1000,
 ) -> Iterator[tuple[int, pd.DataFrame]]:
-    """Yield (hours_ago, pools) one fully paged hour-window at a time, oldest first, so a
-    caller can save each window before the next one is fetched."""
-    for lo in range(hours_ago_to - 1, hours_ago_from - 1, -1):
+    """Yield (hours_ago, pools) one fully paged hour-window at a time, newest first, so a
+    caller can save each window before the next one is fetched.
+
+    Windows are "hours ago" relative to each request, and paging a window takes minutes.
+    Going newest first, that drift makes consecutive windows overlap (duplicates are
+    dropped). Going oldest first it opened a gap of births at every window boundary."""
+    for lo in range(hours_ago_from, hours_ago_to):
         seen_at = datetime.now(timezone.utc)
         recs = [
             parse_megafilter_item(item, seen_at.isoformat())

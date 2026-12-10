@@ -84,7 +84,8 @@ def test_capture_pages_each_hour_fully_without_cache_and_records_age():
     assert sorted(df["pool_address"]) == ["A", "B", "C", "D"]
     assert df.set_index("pool_address").loc["D", "age_hours_at_capture"] > 2.4
     assert all(kw == {"use_cache": False, "write_cache": False} for _, _, kw in client.calls)
-    assert [p["pool_created_hour_min"] for _, p, _ in client.calls][0] == 2  # oldest window first
+    # Newest first: drift while paging then overlaps windows instead of leaving gaps.
+    assert [p["pool_created_hour_min"] for _, p, _ in client.calls][0] == 1
 
 
 def test_registry_appends_only_new_pools_and_keeps_first_capture(tmp_path):
