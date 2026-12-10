@@ -59,6 +59,7 @@ class CoinGeckoClient:
         params: dict[str, Any] | None = None,
         *,
         use_cache: bool = True,
+        write_cache: bool = True,
         max_retries: int = 5,
     ) -> Any:
         params = {k: v for k, v in (params or {}).items() if v is not None}
@@ -78,11 +79,19 @@ class CoinGeckoClient:
             if wait > 0:
                 time.sleep(wait)
             self._last_call = time.monotonic()
-            resp = self.session.get(url, params=params, headers=headers, timeout=30)
+            try:
+                resp = self.session.get(url, params=params, headers=headers, timeout=30)
+            except requests.RequestException:  # dropped connections happen on long runs
+                if attempt == max_retries:
+                    raise
+                time.sleep(delay)
+                delay = min(delay * 2, 60)
+                continue
             self.calls_made += 1
             if resp.status_code == 200:
                 data = resp.json()
-                cache_file.write_text(json.dumps(data))
+                if write_cache:
+                    cache_file.write_text(json.dumps(data))
                 return data
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
                 retry_after = resp.headers.get("retry-after")

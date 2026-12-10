@@ -79,6 +79,7 @@ def megafilter_pages(
     max_pages: int = 500,
     extra: dict[str, Any] | None = None,
     use_cache: bool = True,
+    write_cache: bool = True,
 ) -> Iterator[tuple[int, list[dict[str, Any]]]]:
     """Yield (page, items) for Solana pools created between `created_hour_min` and
     `created_hour_max` hours ago, newest first. Stops at the first empty page."""
@@ -92,11 +93,60 @@ def megafilter_pages(
             "page": page,
             **(extra or {}),
         }
-        body = client.get("/onchain/pools/megafilter", params, use_cache=use_cache)
+        body = client.get("/onchain/pools/megafilter", params, use_cache=use_cache, write_cache=write_cache)
         items = body.get("data") or []
         if not items:
             return
         yield page, items
+
+
+def capture_births(
+    client: CoinGeckoClient,
+    hours_ago_from: int,
+    hours_ago_to: int,
+    *,
+    max_pages_per_hour: int = 1000,
+) -> pd.DataFrame:
+    """Every Solana pool Megafilter lists as born in each one-hour window between
+    `hours_ago_from` and `hours_ago_to`, oldest window first, read live and fully paged.
+
+    Megafilter stops listing pools as they go inactive: measured on 9 Dec 2026, births
+    listed per minute fall about 30% from day 1 to day 3, 75% by day 7 and 99% by day 30. So a cohort must be captured while it is young and
+    then followed by pool address (pool OHLCV keeps serving dropped pools). Each record
+    keeps the age at which it was captured, so a study can admit only pools captured
+    before the dropping starts.
+    """
+    frames = [df for _, df in iter_capture_windows(client, hours_ago_from, hours_ago_to, max_pages_per_hour=max_pages_per_hour)]
+    if not frames:
+        return pd.DataFrame(columns=[*PoolRecord.__dataclass_fields__, "age_hours_at_capture"])
+    return pd.concat(frames, ignore_index=True).drop_duplicates("pool_address").reset_index(drop=True)
+
+
+def iter_capture_windows(
+    client: CoinGeckoClient,
+    hours_ago_from: int,
+    hours_ago_to: int,
+    *,
+    max_pages_per_hour: int = 1000,
+) -> Iterator[tuple[int, pd.DataFrame]]:
+    """Yield (hours_ago, pools) one fully paged hour-window at a time, oldest first, so a
+    caller can save each window before the next one is fetched."""
+    for lo in range(hours_ago_to - 1, hours_ago_from - 1, -1):
+        seen_at = datetime.now(timezone.utc)
+        recs = [
+            parse_megafilter_item(item, seen_at.isoformat())
+            for _, items in megafilter_pages(
+                client, lo, lo + 1, max_pages=max_pages_per_hour, use_cache=False, write_cache=False
+            )
+            for item in items
+        ]
+        df = pd.DataFrame([asdict(r) for r in recs if r.pool_address])
+        if df.empty:
+            continue
+        df = df.drop_duplicates("pool_address")
+        created = pd.to_datetime(df["created_at"], utc=True, errors="coerce")
+        df["age_hours_at_capture"] = ((seen_at - created).dt.total_seconds() / 3600).round(2)
+        yield lo, df.reset_index(drop=True)
 
 
 def discover_cohort(
@@ -134,8 +184,11 @@ def pool_daily_history(
 ) -> pd.DataFrame:
     """Daily OHLCV for a pool from birth (or as far back as CoinGecko has it) to `until_ts`.
 
-    Gaps are filled by CoinGecko (`include_empty_intervals`) with the previous close and
-    zero volume, which is exactly what the fade rule needs.
+    CoinGecko returns no candle for a day without trades, even with
+    `include_empty_intervals`, and stops entirely after a pool's last trade. Those days
+    are filled here, up to the last complete day before `until_ts`, with zero volume at
+    the previous close. Without this a pool that stopped trading would look alive and
+    censored at its last trade instead of dead by the fade rule.
     Returns columns: date (UTC, normalised), open, high, low, close, volume_usd.
     """
     # Default to today's UTC midnight so reruns on the same day hit the cache.
@@ -170,7 +223,42 @@ def pool_daily_history(
     df["date"] = pd.to_datetime(df["ts"], unit="s", utc=True).dt.normalize()
     if birth_ts:
         df = df[df["ts"] >= birth_ts - DAY]
-    return df[["date", "open", "high", "low", "close", "volume_usd"]].reset_index(drop=True)
+    df = df[df["ts"] < until_ts]
+    if df.empty:
+        return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume_usd"])
+    return fill_quiet_days(df[["date", "open", "high", "low", "close", "volume_usd"]], until_ts)
+
+
+def fill_quiet_days(df: pd.DataFrame, until_ts: int) -> pd.DataFrame:
+    """Reindex daily candles to every day from the first candle to the last complete day
+    before `until_ts`. Missing days get zero volume and a flat candle at the last close."""
+    df = df.drop_duplicates("date").set_index("date").sort_index().astype(float)
+    last_day = pd.Timestamp(until_ts - DAY, unit="s", tz="UTC").normalize()
+    days = pd.date_range(df.index[0], max(df.index[-1], last_day), freq="D")
+    out = df.reindex(days)
+    filled = out["close"].isna()
+    out["close"] = out["close"].ffill()
+    for col in ("open", "high", "low"):
+        out.loc[filled, col] = out.loc[filled, "close"]
+    out["volume_usd"] = out["volume_usd"].fillna(0.0)
+    return out.rename_axis("date").reset_index()
+
+
+def current_reserves(client: CoinGeckoClient, pool_addresses: list[str], batch: int = 30) -> dict[str, float | None]:
+    """Today's liquidity (USD) per pool, 30 pools per call. Works for pools Megafilter has
+    dropped. Pools the endpoint does not return map to None."""
+    out: dict[str, float | None] = {a: None for a in pool_addresses}
+    for i in range(0, len(pool_addresses), batch):
+        chunk = pool_addresses[i : i + batch]
+        body = client.get(
+            f"/onchain/networks/{config.NETWORK}/pools/multi/{','.join(chunk)}", {}, use_cache=False, write_cache=False
+        )
+        for item in body.get("data") or []:
+            attrs = item.get("attributes", {})
+            addr = attrs.get("address") or _strip_network(item.get("id"))
+            if addr in out:
+                out[addr] = _f(attrs.get("reserve_in_usd"))
+    return out
 
 
 def token_holder_history(

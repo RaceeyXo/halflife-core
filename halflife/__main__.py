@@ -1,6 +1,8 @@
 """Half-Life command line.
 
-    python -m halflife collect --from-hours 720 --to-hours 2880   # pools born 30-120 days ago
+    python -m halflife capture --from-hours 1 --to-hours 4         # hourly: add young pools to the registry
+    python -m halflife collect --registry data/registry.csv        # follow registry pools to today
+    python -m halflife collect --from-hours 720 --to-hours 2880   # Megafilter cohorts (survivor-biased past ~3 days)
     python -m halflife fit                                          # study.json + model.json
     python -m halflife sample                                       # synthetic data, no API key
     python -m halflife score --model out/model.json --age 3 --traits '{"log_day1_volume": 4.2, ...}'
@@ -15,24 +17,53 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config
+from . import config, registry
 from .analysis import run_study, write_outputs
 from .client import CoinGeckoClient
 from .dataset import build_lives, first_pool_per_token, select_columns
-from .fetch import discover_cohort
+from .fetch import current_reserves, discover_cohort, iter_capture_windows
 from .score import SavedModel
+
+
+def cmd_capture(args) -> None:
+    client = CoinGeckoClient()
+    path = Path(args.registry)
+    windows = iter_capture_windows(client, args.from_hours, args.to_hours)
+    while True:
+        try:
+            lo, captured = next(windows)
+        except StopIteration:
+            break
+        except Exception as exc:  # a lost window is retried by the next overlapping run
+            logging.error("capture stopped at a window: %s", exc)
+            break
+        new, total = registry.append(captured, path)
+        logging.info(
+            "window %d-%dh ago: %d pools, %d new; registry now %d; %d API calls so far",
+            lo, lo + 1, len(captured), new, total, client.calls_made,
+        )
 
 
 def cmd_collect(args) -> None:
     client = CoinGeckoClient()
-    pools = discover_cohort(client, args.from_hours, args.to_hours, window_hours=args.window_hours)
-    logging.info("discovered %d pools", len(pools))
+    if args.registry:
+        pools = registry.study_pools(
+            registry.load(Path(args.registry)), args.max_capture_age_hours, args.sample_fraction
+        )
+        logging.info("%d registry pools captured within %gh, sampled at %g", len(pools), args.max_capture_age_hours, args.sample_fraction)
+    else:
+        pools = discover_cohort(client, args.from_hours, args.to_hours, window_hours=args.window_hours)
+        logging.info("discovered %d pools", len(pools))
     pools = first_pool_per_token(pools)
+    if args.registry and not pools.empty:
+        # The registry holds liquidity at capture; the drained rule needs today's.
+        reserves = current_reserves(client, pools["pool_address"].tolist())
+        pools["reserve_usd_now"] = pools["pool_address"].map(reserves)
     if args.limit:
         pools = pools.head(args.limit)
     pools.to_csv(config.DATA_DIR / "pools.csv", index=False)
     lives = build_lives(pools, client, with_mint_check=args.mint_check)
-    select_columns(lives, extra=["mint_authority_set", "freeze_authority_set"]).to_csv(
+    select_columns(lives, extra=["mint_authority_set", "freeze_authority_set", "age_hours_at_capture"]).to_csv(
         config.DATA_DIR / "lives.csv", index=False
     )
     logging.info("%d lives written; %d API calls, %d cache hits", len(lives), client.calls_made, client.cache_hits)
@@ -71,7 +102,16 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="halflife")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    cap = sub.add_parser("capture", help="add pools born in recent hours to the birth registry")
+    cap.add_argument("--from-hours", type=int, default=1, help="born at least this many hours ago")
+    cap.add_argument("--to-hours", type=int, default=4, help="born at most this many hours ago")
+    cap.add_argument("--registry", default=str(registry.DEFAULT_PATH))
+    cap.set_defaults(func=cmd_capture)
+
     c = sub.add_parser("collect", help="discover a cohort and build survival records")
+    c.add_argument("--registry", default="", help="follow pools from this birth registry instead of Megafilter")
+    c.add_argument("--max-capture-age-hours", type=float, default=24, help="registry pools captured older than this are left out")
+    c.add_argument("--sample-fraction", type=float, default=1.0, help="share of registry tokens to follow (hash sample)")
     c.add_argument("--from-hours", type=int, default=720, help="born at least this many hours ago")
     c.add_argument("--to-hours", type=int, default=2880, help="born at most this many hours ago")
     c.add_argument("--window-hours", type=int, default=1)

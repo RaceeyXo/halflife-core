@@ -20,11 +20,19 @@ written from 8 Dec 2026.
 
 ## How it works
 
-1. **Find cohorts.** `GET /onchain/pools/megafilter` with `pool_created_hour_min/max` lists
-   every Solana pool born in a time window, fetched one hour at a time so a page cap cannot
-   truncate a cohort. Each token is represented by its earliest pool.
-2. **Read each life.** `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` with
-   `include_empty_intervals=true` gives daily price and volume from birth.
+1. **Capture births while they are young.** `GET /onchain/pools/megafilter` with
+   `pool_created_hour_min/max` lists Solana pools born in a time window, but it stops
+   listing pools as they go inactive. Measured on 9 Dec 2026, births listed per minute fall
+   about 30% between day 1 and day 3, 75% by day 7 and 99% by day 30. A cohort read from
+   Megafilter weeks later is mostly survivors. So `capture` runs every hour, fully pages
+   each hour of births while it is 1-3 hours old, and appends every pool to a birth
+   registry (`data/registry.csv`) with the age at which it was seen. Only pools captured
+   within 24 hours of birth enter the study. Each token is represented by its earliest pool.
+2. **Read each life.** `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` gives daily
+   price and volume from birth, and keeps serving pools Megafilter has dropped. CoinGecko
+   sends no candle for a day without trades and none after a pool's last trade, so those
+   days are filled with zero volume at the last close up to the data cut-off. Today's
+   liquidity comes from `/onchain/networks/solana/pools/multi/{addresses}`.
 3. **Apply the death rules** (all published, all parameters in `halflife/config.py`):
    - **fade:** daily volume under $100 for 7 days in a row; death is the first quiet day.
    - **collapse:** close at or below 5% of its running peak.
@@ -50,6 +58,7 @@ predictors.
 | --- | --- |
 | `/onchain/pools/megafilter` | Cohort discovery, pool age, DEX, current liquidity |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Each token's daily life history |
+| `/onchain/networks/solana/pools/multi/{addresses}` | Today's liquidity for the drained rule |
 | `/onchain/networks/solana/tokens/{token}/holders_chart` | Holder decay (optional signal) |
 
 ### How Solana is used
@@ -66,7 +75,9 @@ pip install -r requirements.txt
 cp .env.example .env            # add your CoinGecko API key
 
 python scripts/day1_check.py    # feasibility checks, writes data/day1_report.json
-python -m halflife collect --from-hours 720 --to-hours 2880 --limit 500   # born 30-120 days ago
+python -m halflife capture --from-hours 1 --to-hours 24        # backfill the last day of births
+scripts\capture_hourly.cmd      # then hourly (Windows Task Scheduler), or cron the same command
+python -m halflife collect --registry data/registry.csv --sample-fraction 0.05   # follow a hash sample
 python -m halflife fit          # writes out/study.json, out/model.json
 python -m pytest -q
 ```
@@ -86,7 +97,8 @@ Every API response is cached under `data/cache/`, so reruns cost no calls.
 halflife/
   config.py     death rules, cohort bands, API settings
   client.py     CoinGecko client: disk cache, rate limit, retry
-  fetch.py      Megafilter cohorts, pool OHLCV, holders, mint authorities
+  fetch.py      Megafilter capture and cohorts, pool OHLCV, holders, mint authorities
+  registry.py   birth registry: pools captured young, hash sampling for follow-up
   death.py      daily history -> (duration, event, cause)
   dataset.py    survival dataset and launch traits
   survival.py   Kaplan-Meier, log-rank, Cox PH, C-index, calibration (numpy + scipy)
