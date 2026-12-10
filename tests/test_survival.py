@@ -145,3 +145,13 @@ def test_status_labels():
     assert status_label(0.9, is_dead=True) == "dead"
     assert status_label(0.1, is_dead=False) == "critical"
     assert status_label(0.6, is_dead=False) == "alive"
+
+
+def test_survival_not_reported_past_follow_up():
+    from halflife.analysis import km_summary
+
+    df = pd.DataFrame({"duration_days": [0.5, 1.0, 1.0, 1.0], "event": [1, 0, 0, 0]})
+    s = km_summary(df)
+    assert s["max_follow_up_days"] == 1.0
+    assert s["survival_at"]["1"]["s"] == pytest.approx(0.75)
+    assert all(s["survival_at"][h]["s"] is None for h in ("3", "7", "30", "90"))

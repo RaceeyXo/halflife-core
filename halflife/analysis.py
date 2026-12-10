@@ -54,14 +54,22 @@ def km_summary(df: pd.DataFrame, horizons=HORIZONS, max_points: int = 400) -> di
         keep = np.unique(np.linspace(0, len(curve) - 1, max_points).round().astype(int))
         curve = curve.iloc[keep]
     med_lo, med_hi = km.median_ci()
+    # Kaplan-Meier says nothing past the longest follow-up; a horizon beyond it is
+    # reported as unknown rather than as the last value carried forward.
+    max_follow_up = float(df["duration_days"].max())
     return {
         "n": km.n,
         "deaths": km.n_events,
         "censored": km.n - km.n_events,
+        "max_follow_up_days": max_follow_up,
         "median_days": _finite(km.median()),
         "median_ci": [_finite(med_lo), _finite(med_hi)],
         "survival_at": {
-            str(h): {"s": km.at(h), "lower": km.ci_at(h)[0], "upper": km.ci_at(h)[1]}
+            str(h): (
+                {"s": km.at(h), "lower": km.ci_at(h)[0], "upper": km.ci_at(h)[1]}
+                if h <= max_follow_up
+                else {"s": None, "lower": None, "upper": None}
+            )
             for h in horizons
         },
         "curve": curve[["t", "survival", "lower", "upper", "at_risk"]].round(5).to_dict("records"),

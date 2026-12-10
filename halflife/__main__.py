@@ -73,7 +73,10 @@ def cmd_fit(args) -> None:
     o = result["overall"]
     print(f"{o['n']} tokens, {o['deaths']} deaths, median life {o['median_days']} days")
     for h, v in o["survival_at"].items():
-        print(f"  alive at {h:>3}d: {v['s']:.1%}  (95% CI {v['lower']:.1%}-{v['upper']:.1%})")
+        if v["s"] is None:
+            print(f"  alive at {h:>3}d: not yet observable (longest follow-up {o['max_follow_up_days']:g}d)")
+        else:
+            print(f"  alive at {h:>3}d: {v['s']:.1%}  (95% CI {v['lower']:.1%}-{v['upper']:.1%})")
     if "validation" in result:
         print(f"  out-of-time C-index: {result['validation']['c_index_test']:.3f}")
     print(f"sha256(study.json) = {hashes['study.json']}  <- goes in the Solana Memo")
