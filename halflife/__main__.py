@@ -1,7 +1,7 @@
 """Half-Life command line.
 
     python -m halflife capture --from-hours 1 --to-hours 4         # hourly: add young pools to the registry
-    python -m halflife collect --registry data/registry.csv        # follow registry pools to today
+    python -m halflife collect --registry data/registry            # follow registry pools to today
     python -m halflife collect --from-hours 720 --to-hours 2880   # Megafilter cohorts (survivor-biased past ~3 days)
     python -m halflife fit                                          # study.json + model.json
     python -m halflife sample                                       # synthetic data, no API key
@@ -37,7 +37,7 @@ def cmd_capture(args) -> None:
         except Exception as exc:  # a lost window is retried by the next overlapping run
             logging.error("capture stopped at a window: %s", exc)
             break
-        new, total = registry.append(captured, path)
+        new, total = registry.append(captured, path, source=args.source)
         logging.info(
             "window %d-%dh ago: %d pools, %d new; registry now %d; %d API calls so far",
             lo, lo + 1, len(captured), new, total, client.calls_made,
@@ -105,7 +105,8 @@ def main() -> None:
     cap = sub.add_parser("capture", help="add pools born in recent hours to the birth registry")
     cap.add_argument("--from-hours", type=int, default=1, help="born at least this many hours ago")
     cap.add_argument("--to-hours", type=int, default=4, help="born at most this many hours ago")
-    cap.add_argument("--registry", default=str(registry.DEFAULT_PATH))
+    cap.add_argument("--registry", default=str(registry.DEFAULT_PATH), help="registry folder of part files")
+    cap.add_argument("--source", default="local", help="label in part file names, e.g. local or gha")
     cap.set_defaults(func=cmd_capture)
 
     c = sub.add_parser("collect", help="discover a cohort and build survival records")

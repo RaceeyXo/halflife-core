@@ -1,0 +1,47 @@
+# Hourly young-cohort capture on GitHub's machines, so births are recorded while the
+# laptop is off. Pools born 1-4 hours ago: GitHub's schedule can run late or skip a run, and
+# the overlap lets the next run catch what a late one missed. New pools go to the
+# `registry` branch as part files (see scripts/sync_registry.py).
+name: capture
+
+on:
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Pull the registry
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/sync_registry.py pull
+
+      - name: Capture
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_KEY_TYPE: ${{ vars.COINGECKO_KEY_TYPE || 'pro' }}
+        run: python -m halflife capture --from-hours 1 --to-hours 4 --source gha
+
+      - name: Push new part files
+        if: always()
+        run: python scripts/sync_registry.py push --source gha

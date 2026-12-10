@@ -1,40 +1,71 @@
 """The birth registry: every pool captured while young, kept with when it was first seen.
 
 Megafilter forgets dead pools within days, so the registry, not Megafilter, is the record
-of who was born. Captures append to it; a pool keeps its first capture (youngest age).
+of who was born. It is a folder of part files, one per capture run, holding only the pools
+that run saw first. Part files never change once written, so several capture sources (this
+machine, a GitHub Actions runner) can each add theirs and the folders merge by copying.
+A pool keeps its first sighting: its earliest discovery, at its youngest age.
 """
 
 from __future__ import annotations
 
 import hashlib
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
 from . import config
 
-DEFAULT_PATH = config.DATA_DIR / "registry.csv"
+DEFAULT_PATH = config.DATA_DIR / "registry"
+_DTYPES = {"pool_address": str, "base_mint": str, "quote_mint": str}
+# A birth record holds identity and timing only: on-chain facts plus when we saw the pool.
+# Market figures at capture (liquidity, FDV, volume) are not used by the study, which reads
+# each token's history later, and leaving them out keeps the registry free to publish.
+COLUMNS = [
+    "pool_address", "pool_name", "dex", "base_mint", "quote_mint",
+    "created_at", "discovered_at", "age_hours_at_capture",
+]
+
+
+def _parts(path: Path) -> list[Path]:
+    if path.is_file():  # a single-file registry, as written before part files
+        return [path]
+    if not path.is_dir():
+        return []
+    return sorted([*path.glob("*.csv"), *path.glob("*.csv.gz")])
 
 
 def load(path: Path = DEFAULT_PATH) -> pd.DataFrame:
-    path = Path(path)
-    if not path.exists():
+    parts = _parts(Path(path))
+    frames = [pd.read_csv(p, dtype=_DTYPES) for p in parts]
+    frames = [f for f in frames if not f.empty]
+    if not frames:
         return pd.DataFrame()
-    df = pd.read_csv(path, dtype={"pool_address": str, "base_mint": str, "quote_mint": str})
-    # Overlapping capture runs can append the same pool twice; the first sighting wins.
+    df = pd.concat(frames, ignore_index=True)
+    # Overlapping runs and sources see the same pool; the first sighting wins.
+    if "discovered_at" in df:
+        df = df.assign(_seen=pd.to_datetime(df["discovered_at"], utc=True, errors="coerce"))
+        df = df.sort_values("_seen", kind="stable", na_position="last").drop(columns="_seen")
     return df.drop_duplicates("pool_address", keep="first").reset_index(drop=True)
 
 
-def append(captured: pd.DataFrame, path: Path = DEFAULT_PATH) -> tuple[int, int]:
-    """Add pools not already in the registry. Returns (new pools, registry size)."""
+def append(captured: pd.DataFrame, path: Path = DEFAULT_PATH, source: str = "local") -> tuple[int, int]:
+    """Write the pools not already in the registry as a new part file.
+    Returns (new pools, registry size)."""
     path = Path(path)
+    known_df = load(path)
+    known = set(known_df.get("pool_address", pd.Series(dtype=str)))
     if captured.empty:
-        return 0, len(load(path))
-    known = set(load(path).get("pool_address", pd.Series(dtype=str)))
+        return 0, len(known)
     new = captured[~captured["pool_address"].isin(known)]
+    new = new[[c for c in COLUMNS if c in new.columns]]
     if not new.empty:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        new.to_csv(path, mode="a", header=not path.exists(), index=False)
+        path.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        part = path / f"{stamp}-{source}-{uuid.uuid4().hex[:6]}.csv.gz"
+        new.to_csv(part, index=False, compression="gzip", lineterminator="\n")
     return len(new), len(known) + len(new)
 
 

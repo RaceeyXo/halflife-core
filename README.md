@@ -2,7 +2,7 @@
 
 **An actuarial life table for Solana tokens.** Half-Life measures how long Solana tokens
 survive after launch, what kills them, and which launch traits predict an early death. It
-uses survival analysis (Kaplan–Meier, log-rank, Cox proportional hazards) on CoinGecko
+uses survival analysis (Kaplanâ€“Meier, log-rank, Cox proportional hazards) on CoinGecko
 onchain data.
 
 This repo is the shared engine. Three separate products are built on it:
@@ -13,7 +13,7 @@ This repo is the shared engine. Three separate products are built on it:
 | Graveyard | Seeker Mobile Apps | Finds dead tokens in a wallet and closes their accounts to reclaim SOL rent |
 | Mortician | AI Agents | An agent that watches births and deaths and serves survival scores, paid in USDC via x402 |
 
-Built for **Long Tail: a CoinGecko API Hackathon on Solana** (1–15 Dec 2026). All code was
+Built for **Long Tail: a CoinGecko API Hackathon on Solana** (1â€“15 Dec 2026). All code was
 written from 8 Dec 2026.
 
 > Data by CoinGecko API.
@@ -28,7 +28,7 @@ written from 8 Dec 2026.
    hours). A cohort read from Megafilter weeks later is mostly survivors.
    `scripts/day1_check.py` re-measures this. So `capture` runs every hour, fully pages
    each hour of births while it is 1-3 hours old, and appends every pool to a birth
-   registry (`data/registry.csv`) with the age at which it was seen. Only pools captured
+   registry (`data/registry/`, one compressed part file per capture run) with the age at which it was seen. Only pools captured
    within 24 hours of birth enter the study. Each token is represented by its earliest pool.
 2. **Read each life.** `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` gives daily
    price and volume from birth, and keeps serving pools Megafilter has dropped. CoinGecko
@@ -48,10 +48,10 @@ written from 8 Dec 2026.
      it died. It never really launched; the death day is unchanged, only the cause differs.
    A token still alive at the cut-off is **right-censored**: it counts as alive for the days
    observed and no more.
-4. **Estimate survival.** Kaplan–Meier curves with 95% Greenwood bands (log(-log)
+4. **Estimate survival.** Kaplanâ€“Meier curves with 95% Greenwood bands (log(-log)
    transform), log-rank tests between cohorts, and a Cox model on launch traits.
 5. **Validate out of time.** Fit on older tokens, test on newer ones: Harrell's C-index and
-   a calibration table (predicted vs Kaplan–Meier observed survival, by decile).
+   a calibration table (predicted vs Kaplanâ€“Meier observed survival, by decile).
 6. **Score live tokens.** `model.json` holds the coefficients and Breslow baseline, so any
    token gets P(alive in 30 days | alive now at age a, traits) without refitting.
 
@@ -87,7 +87,8 @@ cp .env.example .env            # add your CoinGecko API key
 python scripts/day1_check.py    # feasibility checks, writes data/day1_report.json
 python -m halflife capture --from-hours 1 --to-hours 24        # backfill the last day of births
 scripts\capture_hourly.cmd      # then hourly (Windows Task Scheduler), or cron the same command
-python -m halflife collect --registry data/registry.csv --sample-fraction 0.05   # follow a hash sample
+python scripts/sync_registry.py pull     # merge births the cloud capture recorded
+python -m halflife collect --registry data/registry --sample-fraction 0.05   # follow a hash sample
 python -m halflife fit          # writes out/study.json, out/model.json
 python -m pytest -q
 ```
@@ -99,6 +100,36 @@ python scripts/build_site.py                        # copies out/study.json + re
 python scripts/build_site.py --memo-tx <signature>  # once the study hash is on Solana
 python -m http.server --directory docs              # preview at http://localhost:8000
 ```
+
+### Capture without this machine
+
+`.github/workflows/capture.yml` runs the capture hourly on GitHub Actions (pools born 1–4
+hours ago, so a late or skipped run is caught by the next). It needs the repository secret
+`COINGECKO_API_KEY`; set the variable `COINGECKO_KEY_TYPE` to `demo` for a demo key.
+
+The registry lives on the `registry` branch as one gzipped part file per capture run, and
+`data/registry` is a worktree of that branch. Every source pulls before it captures and
+pushes its new part files after (`scripts/sync_registry.py`), so the laptop and the cloud
+job fill one registry and a power cut loses nothing. Part files never change, so sources
+never conflict; a pool keeps its earliest sighting. The registry holds identity and timing
+only (no CoinGecko market figures).
+
+```bash
+python scripts/sync_registry.py setup    # once per machine
+python scripts/sync_registry.py pull     # before collect, to get the cloud job's births
+```
+
+### Put the study hash on Solana
+
+```bash
+pip install -r requirements-memo.txt
+python scripts/memo_hash.py                        # dry run: build, simulate, show fee and memo
+python scripts/memo_hash.py --send                 # sign with ~/.config/solana/id.json and send
+python scripts/memo_hash.py --verify <signature>   # anyone: check the memo against the site's study.json
+```
+
+The memo reads `Half-Life Index study sha256:<hash> <site>`, signed by the publishing wallet.
+The fee is about 0.000005 SOL. `--send` then records the signature on the site.
 
 No API key? Build against synthetic data (drawn from a known Cox model, **not real**):
 

@@ -89,14 +89,41 @@ def test_capture_pages_each_hour_fully_without_cache_and_records_age():
 
 
 def test_registry_appends_only_new_pools_and_keeps_first_capture(tmp_path):
-    path = tmp_path / "registry.csv"
-    first = pd.DataFrame({"pool_address": ["A", "B"], "base_mint": ["m1", "m2"], "age_hours_at_capture": [1.5, 2.0]})
-    again = pd.DataFrame({"pool_address": ["B", "C"], "base_mint": ["m2", "m3"], "age_hours_at_capture": [3.0, 1.2]})
+    path = tmp_path / "registry"
+    first = pd.DataFrame({"pool_address": ["A", "B"], "base_mint": ["m1", "m2"],
+                          "discovered_at": ["2026-12-10T10:00:00+00:00"] * 2, "age_hours_at_capture": [1.5, 2.0]})
+    again = pd.DataFrame({"pool_address": ["B", "C"], "base_mint": ["m2", "m3"],
+                          "discovered_at": ["2026-12-10T11:00:00+00:00"] * 2, "age_hours_at_capture": [3.0, 1.2]})
     assert registry.append(first, path) == (2, 2)
-    assert registry.append(again, path) == (1, 3)
+    assert registry.append(again, path, source="gha") == (1, 3)
+    parts = sorted(p.name for p in path.iterdir())
+    assert len(parts) == 2 and all(p.endswith(".csv.gz") for p in parts)
+    assert sum("-gha-" in p for p in parts) == 1 and sum("-local-" in p for p in parts) == 1
     reg = registry.load(path)
-    assert list(reg["pool_address"]) == ["A", "B", "C"]
+    assert sorted(reg["pool_address"]) == ["A", "B", "C"]
     assert reg.set_index("pool_address").loc["B", "age_hours_at_capture"] == 2.0
+
+
+def test_registry_merges_sources_keeping_earliest_sighting(tmp_path):
+    """Part files from two machines, copied into one folder: the earliest sighting wins,
+    whichever file sorts first."""
+    path = tmp_path / "registry"
+    late = pd.DataFrame({"pool_address": ["A"], "base_mint": ["m1"],
+                         "discovered_at": ["2026-12-10T12:00:00+00:00"], "age_hours_at_capture": [3.5]})
+    early = pd.DataFrame({"pool_address": ["A"], "base_mint": ["m1"],
+                          "discovered_at": ["2026-12-10T10:00:00+00:00"], "age_hours_at_capture": [1.5]})
+    path.mkdir()
+    late.to_csv(path / "20261210T000000Z-local-a.csv.gz", index=False, compression="gzip")
+    early.to_csv(path / "20261210T120000Z-gha-b.csv.gz", index=False, compression="gzip")
+    reg = registry.load(path)
+    assert len(reg) == 1 and reg.iloc[0]["age_hours_at_capture"] == 1.5
+
+
+def test_registry_reads_a_legacy_single_file(tmp_path):
+    legacy = tmp_path / "registry.csv"
+    pd.DataFrame({"pool_address": ["A", "A"], "base_mint": ["m", "m"],
+                  "discovered_at": ["2026-12-10T10:00:00+00:00"] * 2}).to_csv(legacy, index=False)
+    assert len(registry.load(legacy)) == 1
 
 
 def test_study_pools_filters_capture_age_and_samples_deterministically():

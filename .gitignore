@@ -14,3 +14,4 @@ data/sample/out/lives.csv
 /out/
 CLAUDE.md
 data/*.log
+data/registry/
