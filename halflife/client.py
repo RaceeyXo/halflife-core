@@ -93,7 +93,11 @@ class CoinGeckoClient:
                 if write_cache:
                     cache_file.write_text(json.dumps(data))
                 return data
-            if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
+            # Megafilter sometimes answers a valid request with a spurious 400 (seen 10 Dec
+            # 2026: "include_unknown_honeypot_tokens", never sent); the same request then
+            # succeeds. Retry a 400 twice before treating it as a real client error.
+            transient_400 = resp.status_code == 400 and attempt < min(2, max_retries)
+            if transient_400 or (resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries):
                 retry_after = resp.headers.get("retry-after")
                 time.sleep(float(retry_after) if retry_after and retry_after.isdigit() else delay)
                 delay = min(delay * 2, 60)
