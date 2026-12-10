@@ -1,0 +1,41 @@
+{
+  "measured_at": "2026-12-10T18:46+00:00",
+  "by_age": [
+    {
+      "hours_ago": 2,
+      "pools": 2881,
+      "pages": 145,
+      "ended": true,
+      "minutes_covered": 58.0,
+      "per_minute": 49.67,
+      "share_quiet_24h": 0.379
+    },
+    {
+      "hours_ago": 72,
+      "pools": 3327,
+      "pages": 167,
+      "ended": true,
+      "minutes_covered": 58.0,
+      "per_minute": 57.36,
+      "share_quiet_24h": 0.992
+    },
+    {
+      "hours_ago": 168,
+      "pools": 1611,
+      "pages": 81,
+      "ended": true,
+      "minutes_covered": 58.8,
+      "per_minute": 27.41,
+      "share_quiet_24h": 0.996
+    },
+    {
+      "hours_ago": 720,
+      "pools": 36,
+      "pages": 2,
+      "ended": true,
+      "minutes_covered": 56.7,
+      "per_minute": 0.63,
+      "share_quiet_24h": 0.944
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Half-Life Index: how long Solana tokens live</title>
+  <meta name="description" content="An actuarial life table for Solana tokens: survival analysis on CoinGecko onchain data.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="viz-root">
+    <header class="masthead">
+      <p class="eyebrow">Half-Life Index</p>
+      <h1>How long do new Solana tokens live?</h1>
+      <p class="lede">A life table for tokens: every pool launched on Solana, captured within hours
+        of birth and followed until it dies or the data runs out.</p>
+    </header>
+
+    <section class="hero" aria-live="polite">
+      <div class="hero-figure" id="hero-figure">–</div>
+      <p class="hero-caption" id="hero-caption">Loading the study…</p>
+    </section>
+
+    <section class="tiles" id="tiles" aria-label="Survival at fixed ages"></section>
+
+    <section class="card">
+      <h2>Survival curve</h2>
+      <p class="sub" id="km-sub"></p>
+      <div class="chart" id="km-chart"></div>
+      <details class="table-view"><summary>Show as table</summary><div id="km-table"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>How tokens die, and when</h2>
+      <p class="sub">Deaths by cause and by the token's age at death. Rules are listed under Method.</p>
+      <div class="legend" id="cause-legend"></div>
+      <div class="chart" id="cause-chart"></div>
+      <details class="table-view"><summary>Show as table</summary><div id="cause-table"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Survival by launch venue</h2>
+      <p class="sub" id="dex-sub"></p>
+      <div class="legend" id="dex-legend"></div>
+      <div class="chart" id="dex-chart"></div>
+      <details class="table-view"><summary>Show as table</summary><div id="dex-table"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Which launch traits predict an early death</h2>
+      <p class="sub">Hazard ratios from a Cox model on traits known on launch day, with 95%
+        intervals. Above 1: dies sooner. Below 1: lives longer. Associations, not causes.</p>
+      <div class="chart" id="hr-chart"></div>
+      <p class="note" id="hr-left-out"></p>
+      <details class="table-view"><summary>Show as table</summary><div id="hr-table"></div></details>
+    </section>
+
+    <section class="card">
+      <h2>Why the cohort is captured at birth</h2>
+      <p class="sub">CoinGecko's pool screener (Megafilter) stops listing pools as they go
+        inactive. Pools listed per minute of births, against a cohort two hours old:</p>
+      <div class="chart" id="ret-chart"></div>
+      <p class="note" id="ret-note"></p>
+      <details class="table-view"><summary>Show as table</summary><div id="ret-table"></div></details>
+    </section>
+
+    <section class="card method">
+      <h2>Method</h2>
+      <ol>
+        <li><strong>Capture births while they are young.</strong> Every hour, every Solana pool
+          born one to three hours earlier is read from CoinGecko and written to a birth registry.
+          Only tokens captured within 24 hours of launch enter the study, so dead tokens cannot
+          drop out before they are counted.</li>
+        <li><strong>Follow each token across all its pools.</strong> Launchpad tokens move pools
+          when they graduate (pump.fun to PumpSwap, Meteora DBC to DAMM v2). A token's life is
+          the combined daily volume of all its pools, priced in the token.</li>
+        <li><strong>Apply published death rules.</strong> <span id="rules"></span> Tokens alive at
+          the cut-off are censored: they count as alive for the days observed and no more.</li>
+        <li><strong>Estimate.</strong> Kaplan–Meier curves with 95% Greenwood bands, log-rank
+          tests between groups, and a Cox proportional-hazards model on launch-day traits.</li>
+      </ol>
+      <h3>Limits</h3>
+      <ul id="limits"></ul>
+      <h3>Verify</h3>
+      <p>The study file's SHA-256: <code id="sha">–</code></p>
+      <p id="memo"></p>
+      <p><a href="data/study.json">Download study.json</a> ·
+        <a href="https://github.com/RaceeyXo/halflife-core">Source code</a></p>
+    </section>
+
+    <footer>
+      <p>Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Built for Long Tail,
+        a CoinGecko API hackathon on Solana. Statistics about past tokens, not predictions or
+        financial advice.</p>
+      <p id="generated"></p>
+    </footer>
+  </main>
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

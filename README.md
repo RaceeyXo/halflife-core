@@ -92,6 +92,14 @@ python -m halflife fit          # writes out/study.json, out/model.json
 python -m pytest -q
 ```
 
+Publish to the Half-Life Index site (`docs/`, served by GitHub Pages from the main branch):
+
+```bash
+python scripts/build_site.py                        # copies out/study.json + retention into docs/data
+python scripts/build_site.py --memo-tx <signature>  # once the study hash is on Solana
+python -m http.server --directory docs              # preview at http://localhost:8000
+```
+
 No API key? Build against synthetic data (drawn from a known Cox model, **not real**):
 
 ```bash

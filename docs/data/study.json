@@ -1,0 +1,329 @@
+{
+  "generated_at": "2026-12-10T18:35:54+00:00",
+  "data_attribution": "Data by CoinGecko API",
+  "rules": {
+    "min_daily_volume_usd": 100.0,
+    "quiet_days": 3,
+    "collapse_fraction": 0.05,
+    "rug_one_day_drop": 0.8,
+    "min_liquidity_usd": 1000.0
+  },
+  "model_spec": {
+    "min_trait_tokens": 10,
+    "min_trait_deaths": 5
+  },
+  "traits_left_out": {
+    "quote_is_stable": "fewer than 10 tokens or 5 deaths on one side",
+    "dex_raydium": "fewer than 10 tokens or 5 deaths on one side",
+    "dex_meteora": "fewer than 10 tokens or 5 deaths on one side",
+    "dex_stonkfun": "fewer than 10 tokens or 5 deaths on one side",
+    "weekend_launch": "no variation"
+  },
+  "overall": {
+    "n": 142,
+    "deaths": 54,
+    "censored": 88,
+    "max_follow_up_days": 1.0,
+    "median_days": null,
+    "median_ci": [
+      null,
+      null
+    ],
+    "survival_at": {
+      "1": {
+        "s": 0.619718309859155,
+        "lower": 0.5345408159428259,
+        "upper": 0.6938241440442723
+      },
+      "3": {
+        "s": null,
+        "lower": null,
+        "upper": null
+      },
+      "7": {
+        "s": null,
+        "lower": null,
+        "upper": null
+      },
+      "30": {
+        "s": null,
+        "lower": null,
+        "upper": null
+      },
+      "90": {
+        "s": null,
+        "lower": null,
+        "upper": null
+      }
+    },
+    "curve": [
+      {
+        "t": 0.5,
+        "survival": 0.61972,
+        "lower": 0.53454,
+        "upper": 0.69382,
+        "at_risk": 142.0
+      }
+    ]
+  },
+  "by_dex": {
+    "groups": {
+      "pumpswap": {
+        "n": 129,
+        "deaths": 46,
+        "censored": 83,
+        "max_follow_up_days": 1.0,
+        "median_days": null,
+        "median_ci": [
+          null,
+          null
+        ],
+        "survival_at": {
+          "1": {
+            "s": 0.6434108527131783,
+            "lower": 0.5542663111452314,
+            "upper": 0.7192651484573556
+          },
+          "3": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "7": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "30": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "90": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          }
+        },
+        "curve": [
+          {
+            "t": 0.5,
+            "survival": 0.64341,
+            "lower": 0.55427,
+            "upper": 0.71927,
+            "at_risk": 129.0
+          }
+        ]
+      }
+    }
+  },
+  "by_volume_band": {
+    "groups": {
+      "day1_vol_under_10k": {
+        "n": 124,
+        "deaths": 45,
+        "censored": 79,
+        "max_follow_up_days": 1.0,
+        "median_days": null,
+        "median_ci": [
+          null,
+          null
+        ],
+        "survival_at": {
+          "1": {
+            "s": 0.6370967741935484,
+            "lower": 0.5459009804570754,
+            "upper": 0.7147833297527952
+          },
+          "3": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "7": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "30": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "90": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          }
+        },
+        "curve": [
+          {
+            "t": 0.5,
+            "survival": 0.6371,
+            "lower": 0.5459,
+            "upper": 0.71478,
+            "at_risk": 124.0
+          }
+        ]
+      }
+    }
+  },
+  "by_launch_week": {
+    "groups": {
+      "2026-W50": {
+        "n": 142,
+        "deaths": 54,
+        "censored": 88,
+        "max_follow_up_days": 1.0,
+        "median_days": null,
+        "median_ci": [
+          null,
+          null
+        ],
+        "survival_at": {
+          "1": {
+            "s": 0.619718309859155,
+            "lower": 0.5345408159428259,
+            "upper": 0.6938241440442723
+          },
+          "3": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "7": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "30": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          },
+          "90": {
+            "s": null,
+            "lower": null,
+            "upper": null
+          }
+        },
+        "curve": [
+          {
+            "t": 0.5,
+            "survival": 0.61972,
+            "lower": 0.53454,
+            "upper": 0.69382,
+            "at_risk": 142.0
+          }
+        ]
+      }
+    }
+  },
+  "causes_of_death": [
+    {
+      "age_days": "0-1",
+      "drained": 41,
+      "stillborn": 13
+    },
+    {
+      "age_days": "1-3",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "3-7",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "7-14",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "14-30",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "30-60",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "60-90",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "90-180",
+      "drained": 0,
+      "stillborn": 0
+    },
+    {
+      "age_days": "180-10000",
+      "drained": 0,
+      "stillborn": 0
+    }
+  ],
+  "cox_all": {
+    "n": 142,
+    "deaths": 54,
+    "converged": true,
+    "traits": [
+      {
+        "trait": "log_day1_volume",
+        "coef": -0.023712,
+        "se": 0.125431,
+        "hazard_ratio": 0.976567,
+        "hr_lower_95": 0.763721,
+        "hr_upper_95": 1.248733,
+        "z": -0.189041,
+        "p": 0.850061
+      },
+      {
+        "trait": "log_day1_range",
+        "coef": 0.235099,
+        "se": 0.058926,
+        "hazard_ratio": 1.265034,
+        "hr_lower_95": 1.127052,
+        "hr_upper_95": 1.419909,
+        "z": 3.989707,
+        "p": 6.6e-05
+      },
+      {
+        "trait": "dex_pumpswap",
+        "coef": -0.521591,
+        "se": 0.385072,
+        "hazard_ratio": 0.593575,
+        "hr_lower_95": 0.279063,
+        "hr_upper_95": 1.262553,
+        "z": -1.354529,
+        "p": 0.175568
+      }
+    ],
+    "model": {
+      "covariates": [
+        "log_day1_volume",
+        "log_day1_range",
+        "dex_pumpswap"
+      ],
+      "coef": [
+        -0.0237116697412143,
+        0.2350992993576677,
+        -0.5215909825217722
+      ],
+      "mean": [
+        2.613854855953836,
+        0.8960483990942331,
+        0.9084507042253521
+      ],
+      "baseline_times": [
+        0.5
+      ],
+      "baseline_cumhaz": [
+        0.343695978567674
+      ]
+    }
+  }
+}
