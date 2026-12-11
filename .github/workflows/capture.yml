@@ -2,6 +2,9 @@
 # laptop is off. Pools born 1-12 hours ago: GitHub's schedule can run late or skip a run, and
 # the overlap lets the next run catch what a late one missed. New pools go to the
 # `registry` branch as part files (see scripts/sync_registry.py).
+#
+# GitHub's timer proved unreliable, so each run also waits an hour and starts the next one
+# (the `next` job) until submissions close on 15 Dec 2026. To stop it early: disable this workflow.
 name: capture
 
 on:
@@ -14,16 +17,16 @@ on:
       to_hours:
         default: "12"
 
-permissions:
-  contents: write
-
-concurrency:
-  group: capture
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   capture:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:  # one capture at a time
+      group: capture
+      cancel-in-progress: false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -52,3 +55,29 @@ jobs:
       - name: Push new part files
         if: always()
         run: python scripts/sync_registry.py push --source gha
+
+  next:
+    needs: capture
+    if: always() && github.ref == 'refs/heads/main'  # a failed capture must not end the chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      actions: write
+    concurrency:  # the newest run takes over the wait, so there is only ever one chain
+      group: capture-next
+      cancel-in-progress: true
+    steps:
+      - name: Wait an hour, then start the next capture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 3600
+          if [ "$(date -u +%Y%m%d)" -ge 20261216 ]; then
+            echo "Submissions are closed: not starting another capture."
+            exit 0
+          fi
+          for attempt in 1 2 3 4 5; do
+            gh workflow run capture.yml --repo "$GITHUB_REPOSITORY" --ref main && exit 0
+            sleep 60
+          done
+          exit 1
