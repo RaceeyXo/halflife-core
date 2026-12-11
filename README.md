@@ -103,7 +103,7 @@ python -m http.server --directory docs              # preview at http://localhos
 
 ### Capture without this machine
 
-`.github/workflows/capture.yml` runs the capture hourly on GitHub Actions (pools born 1–4
+`.github/workflows/capture.yml` runs the capture hourly on GitHub Actions (pools born 1–12
 hours ago, so a late or skipped run is caught by the next). It needs the repository secret
 `COINGECKO_API_KEY`; set the variable `COINGECKO_KEY_TYPE` to `demo` for a demo key.
 

@@ -1,5 +1,5 @@
 # Hourly young-cohort capture on GitHub's machines, so births are recorded while the
-# laptop is off. Pools born 1-4 hours ago: GitHub's schedule can run late or skip a run, and
+# laptop is off. Pools born 1-12 hours ago: GitHub's schedule can run late or skip a run, and
 # the overlap lets the next run catch what a late one missed. New pools go to the
 # `registry` branch as part files (see scripts/sync_registry.py).
 name: capture
@@ -12,7 +12,7 @@ on:
       from_hours:
         default: "1"
       to_hours:
-        default: "4"
+        default: "12"
 
 permissions:
   contents: write
@@ -46,7 +46,7 @@ jobs:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           COINGECKO_KEY_TYPE: ${{ vars.COINGECKO_KEY_TYPE || 'pro' }}
           FROM_HOURS: ${{ inputs.from_hours || '1' }}
-          TO_HOURS: ${{ inputs.to_hours || '4' }}
+          TO_HOURS: ${{ inputs.to_hours || '12' }}
         run: python -m halflife capture --from-hours "$FROM_HOURS" --to-hours "$TO_HOURS" --source gha
 
       - name: Push new part files
