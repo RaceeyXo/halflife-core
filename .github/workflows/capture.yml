@@ -7,7 +7,12 @@ name: capture
 on:
   schedule:
     - cron: "35 * * * *"
-  workflow_dispatch:
+  workflow_dispatch:  # run by hand, e.g. 1 to 24 to backfill a day of missed births
+    inputs:
+      from_hours:
+        default: "1"
+      to_hours:
+        default: "4"
 
 permissions:
   contents: write
@@ -40,7 +45,9 @@ jobs:
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           COINGECKO_KEY_TYPE: ${{ vars.COINGECKO_KEY_TYPE || 'pro' }}
-        run: python -m halflife capture --from-hours 1 --to-hours 4 --source gha
+          FROM_HOURS: ${{ inputs.from_hours || '1' }}
+          TO_HOURS: ${{ inputs.to_hours || '4' }}
+        run: python -m halflife capture --from-hours "$FROM_HOURS" --to-hours "$TO_HOURS" --source gha
 
       - name: Push new part files
         if: always()
