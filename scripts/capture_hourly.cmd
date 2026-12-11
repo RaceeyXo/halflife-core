@@ -7,4 +7,4 @@ rem births are kept when this machine is off.
 cd /d "%~dp0.."
 ".venv\Scripts\python.exe" scripts\sync_registry.py pull >> "data\capture.log" 2>&1
 ".venv\Scripts\python.exe" -m halflife capture --from-hours 1 --to-hours 3 --source local >> "data\capture.log" 2>&1
-rem PUSH-PENDING-APPROVAL ".venv\Scripts\python.exe" scripts\sync_registry.py push --source local >> "data\capture.log" 2>&1
+".venv\Scripts\python.exe" scripts\sync_registry.py push --source local >> "data\capture.log" 2>&1

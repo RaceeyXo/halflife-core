@@ -219,3 +219,24 @@ def test_token_with_older_pool_than_capture_is_left_out():
 
     lives = build_lives(pd.DataFrame([_launch("P", "M", "2026-12-05T00:00:00Z")]), client, until_ts=UNTIL, progress_every=0)
     assert lives.empty
+
+
+def test_capture_exits_nonzero_when_a_window_fails_but_keeps_saved_windows(tmp_path, monkeypatch):
+    """The scheduler must see a failed capture (a missing key once looked like a success)."""
+    from types import SimpleNamespace
+
+    import pytest
+
+    from halflife import __main__ as cli
+
+    def windows(*_):
+        yield 1, pd.DataFrame({"pool_address": ["A"], "base_mint": ["m"]})
+        raise RuntimeError("COINGECKO_API_KEY is not set")
+
+    monkeypatch.setattr(cli, "CoinGeckoClient", lambda: SimpleNamespace(calls_made=0))
+    monkeypatch.setattr(cli, "iter_capture_windows", windows)
+    args = SimpleNamespace(registry=str(tmp_path / "registry"), from_hours=1, to_hours=3, source="gha")
+    with pytest.raises(SystemExit) as exc:
+        cli.cmd_capture(args)
+    assert exc.value.code == 1
+    assert list(registry.load(tmp_path / "registry")["pool_address"]) == ["A"]

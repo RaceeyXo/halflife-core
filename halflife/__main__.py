@@ -28,6 +28,7 @@ from .score import SavedModel
 def cmd_capture(args) -> None:
     client = CoinGeckoClient()
     path = Path(args.registry)
+    failed = False
     windows = iter_capture_windows(client, args.from_hours, args.to_hours)
     while True:
         try:
@@ -36,12 +37,15 @@ def cmd_capture(args) -> None:
             break
         except Exception as exc:  # a lost window is retried by the next overlapping run
             logging.error("capture stopped at a window: %s", exc)
+            failed = True
             break
         new, total = registry.append(captured, path, source=args.source)
         logging.info(
             "window %d-%dh ago: %d pools, %d new; registry now %d; %d API calls so far",
             lo, lo + 1, len(captured), new, total, client.calls_made,
         )
+    if failed:  # windows already saved stay saved, but the run must not look successful
+        raise SystemExit(1)
 
 
 def cmd_collect(args) -> None:
