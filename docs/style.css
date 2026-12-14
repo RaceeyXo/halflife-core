@@ -56,6 +56,8 @@ code { font-size: 0.85em; word-break: break-all; }
 .masthead h1 { font-size: 2rem; line-height: 1.2; margin: 4px 0 8px; }
 .lede { color: var(--text-secondary); margin: 0 0 32px; max-width: 60ch; }
 
+.source { color: var(--text-secondary); font-size: 0.85rem; margin: -24px 0 32px; }
+
 .hero { margin: 0 0 24px; }
 .hero-figure { font-size: 64px; font-weight: 600; line-height: 1; }
 .hero-caption { margin: 8px 0 0; max-width: 56ch; }

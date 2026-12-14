@@ -5,18 +5,14 @@ survive after launch, what kills them, and which launch traits predict an early 
 uses survival analysis (Kaplanâ€“Meier, log-rank, Cox proportional hazards) on CoinGecko
 onchain data.
 
-This repo is the shared engine. Three separate products are built on it:
-
-| Product | Track | What it adds |
-| --- | --- | --- |
-| Half-Life Index | Analytics, Data & Media | Public research site and weekly Solana Mortality Report |
-| Graveyard | Seeker Mobile Apps | Finds dead tokens in a wallet and closes their accounts to reclaim SOL rent |
-| Mortician | AI Agents | An agent that watches births and deaths and serves survival scores, paid in USDC via x402 |
+**Live site: [Half-Life Index](https://raceeyxo.github.io/halflife-core/)**, a public research
+site for anyone who trades, lists or writes about new Solana tokens and wants base rates
+instead of anecdotes. This repo holds both the engine and the site.
 
 Built for **Long Tail: a CoinGecko API Hackathon on Solana** (1â€“15 Dec 2026). All code was
 written from 8 Dec 2026.
 
-> Data by CoinGecko API.
+> Powered by [CoinGecko API](https://www.coingecko.com/en/api/).
 
 ## How it works
 
@@ -27,7 +23,7 @@ written from 8 Dec 2026.
    Dec 2026; day 3 ranged from -30% to +15%, within the swing of launch rates between
    hours). A cohort read from Megafilter weeks later is mostly survivors.
    `scripts/day1_check.py` re-measures this. So `capture` runs every hour, fully pages
-   each hour of births while it is 1-3 hours old, and appends every pool to a birth
+   each hour of births while it is a few hours old, and appends every pool to a birth
    registry (`data/registry/`, one compressed part file per capture run) with the age at which it was seen. Only pools captured
    within 24 hours of birth enter the study. Each token is represented by its earliest pool.
 2. **Read each life.** `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` gives daily
@@ -62,14 +58,18 @@ of it; the DEX dummies share one baseline group, which must meet the same bar, o
 largest DEX family is folded into it. Traits left out are listed, with the reason, in
 `study.json` under `traits_left_out`.
 
-### CoinGecko endpoints used
+### How CoinGecko API is used
+
+CoinGecko API supplies every market figure in the study: who was born, how each token
+traded, and how much liquidity is left. Without it there is no product.
 
 | Endpoint | Powers |
 | --- | --- |
 | `/onchain/pools/megafilter` | Cohort discovery, pool age, DEX, current liquidity |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Each token's daily life history |
+| `/onchain/networks/solana/tokens/{token}/pools` | All of a token's pools, so a launchpad graduate is not counted dead |
 | `/onchain/networks/solana/pools/multi/{addresses}` | Today's liquidity for the drained rule |
-| `/onchain/networks/solana/tokens/{token}/holders_chart` | Holder decay (optional signal) |
+| `/onchain/networks/solana/tokens/{token}/holders_chart` | Holder history (in the engine, not used by the published study) |
 
 ### How Solana is used
 
@@ -80,7 +80,7 @@ so past numbers cannot be edited quietly.
 ## Run it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env            # add your CoinGecko API key
 
@@ -89,7 +89,7 @@ python -m halflife capture --from-hours 1 --to-hours 24        # backfill the la
 scripts\capture_hourly.cmd      # then hourly (Windows Task Scheduler), or cron the same command
 python scripts/sync_registry.py pull     # merge births the cloud capture recorded
 python -m halflife collect --registry data/registry --sample-fraction 0.05   # follow a hash sample
-python -m halflife fit          # writes out/study.json, out/model.json
+python -m halflife fit --horizon 1    # writes out/study.json, out/model.json
 python -m pytest -q
 ```
 
@@ -100,6 +100,9 @@ python scripts/build_site.py                        # copies out/study.json + re
 python scripts/build_site.py --memo-tx <signature>  # once the study hash is on Solana
 python -m http.server --directory docs              # preview at http://localhost:8000
 ```
+
+The `study` workflow (Actions → study → Run workflow) does the same follow-up and fit in the
+cloud and leaves `study.json` and `model.json` as a run artifact.
 
 ### Capture without this machine
 
@@ -154,7 +157,8 @@ halflife/
   analysis.py   the full study and JSON export
   score.py      score a live token from model.json
   synthetic.py  synthetic lives for tests and offline work
-scripts/day1_check.py
+scripts/       day-1 checks, registry sync, site build, Solana memo
+docs/          the Half-Life Index site (GitHub Pages)
 tests/
 ```
 

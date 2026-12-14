@@ -12,8 +12,9 @@
     <header class="masthead">
       <p class="eyebrow">Half-Life Index</p>
       <h1>How long do new Solana tokens live?</h1>
-      <p class="lede">A life table for tokens: every pool launched on Solana, captured within hours
-        of birth and followed until it dies or the data runs out.</p>
+      <p class="lede">A life table for tokens. Every pool launched on Solana is recorded within hours of
+        birth; a random sample of the tokens is then followed until each one dies or the data runs out.</p>
+      <p class="source">Powered by <a href="https://www.coingecko.com/en/api/">CoinGecko API</a></p>
     </header>
 
     <section class="hero" aria-live="polite">
@@ -67,10 +68,12 @@
     <section class="card method">
       <h2>Method</h2>
       <ol>
-        <li><strong>Capture births while they are young.</strong> Every hour, every Solana pool
-          born one to three hours earlier is read from CoinGecko and written to a birth registry.
-          Only tokens captured within 24 hours of launch enter the study, so dead tokens cannot
-          drop out before they are counted.</li>
+        <li><strong>Capture births while they are young.</strong> About every hour, each new
+          Solana pool is read from CoinGecko, usually within three hours of its birth, and written to a
+          public birth registry. Only tokens captured within 24 hours of launch can enter the study, so
+          dead tokens cannot drop out before they are counted.</li>
+        <li><strong>Draw the sample blind.</strong> Tokens are chosen by a hash of their address,
+          which cannot depend on how the token turned out.</li>
         <li><strong>Follow each token across all its pools.</strong> Launchpad tokens move pools
           when they graduate (pump.fun to PumpSwap, Meteora DBC to DAMM v2). A token's life is
           the combined daily volume of all its pools, priced in the token.</li>
@@ -89,7 +92,7 @@
     </section>
 
     <footer>
-      <p>Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Built for Long Tail,
+      <p>Powered by <a href="https://www.coingecko.com/en/api/">CoinGecko API</a>. Built for Long Tail,
         a CoinGecko API hackathon on Solana. Statistics about past tokens, not predictions or
         financial advice.</p>
       <p id="generated"></p>
