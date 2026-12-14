@@ -357,7 +357,7 @@ function renderMethod(study, meta) {
   $("sha").textContent = meta.study_sha256;
   $("memo").innerHTML = meta.memo_tx
     ? `Written to Solana in a Memo transaction: <a href="https://solscan.io/tx/${meta.memo_tx}">${meta.memo_tx.slice(0, 16)}…</a>`
-    : "The hash will be written to Solana in a Memo transaction when the final study is published.";
+    : "Hash the downloaded file yourself to check it is the one shown here.";
   $("generated").textContent = `Study generated ${utc(study.generated_at)}.`;
 }
 

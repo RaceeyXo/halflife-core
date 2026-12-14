@@ -73,9 +73,16 @@ traded, and how much liquidity is left. Without it there is no product.
 
 ### How Solana is used
 
-Every pool, token and trade is Solana onchain data. Mint and freeze authorities are read
-from Solana RPC. Each published study's SHA-256 is written to Solana in a Memo transaction,
-so past numbers cannot be edited quietly.
+The study is built entirely on Solana onchain data: every pool created, every token mint and
+every day of trading it follows is on Solana, read through CoinGecko API. Tokens are followed
+by mint address across launchpads and DEXes (pump.fun, PumpSwap, Meteora, Raydium, Orca and
+others), so a launchpad graduate keeps one life history.
+
+The engine can also read mint and freeze authorities from Solana RPC (`collect --mint-check`)
+and write a study's SHA-256 to Solana in a signed Memo transaction (`scripts/memo_hash.py`).
+The site links the Memo when a study has one. The send and verify path was tested on
+[devnet](https://explorer.solana.com/tx/3TJKWaP3zVa12qwgTckJXwAK1ab2KT56pJmz1FTwzuD6SSYoNr8dEBN1A5dJZJooy8BfjgQhoa7BSgnWSfSt9Wbt?cluster=devnet)
+with an earlier pilot study.
 
 ## Run it
 
