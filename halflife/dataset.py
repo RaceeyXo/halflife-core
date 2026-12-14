@@ -15,7 +15,7 @@ import pandas as pd
 from .client import CoinGeckoClient
 from .config import DEFAULT_COHORTS, DEFAULT_RULES, CohortSpec, DeathRules
 from .death import life_record
-from .fetch import current_reserves, mint_authorities, token_daily_history, token_pools
+from .fetch import mint_authorities, token_daily_history, token_pools
 
 log = logging.getLogger(__name__)
 
@@ -108,21 +108,18 @@ def build_lives(
     if too_old:
         log.info("%d tokens left out: a pool older than the captured launch pool", len(too_old))
 
-    reserves = current_reserves(client, sorted({a for s in pool_sets.values() for a in s}))
     rows = []
     for i, pool in enumerate(pools.itertuples(index=False), start=1):
         if pool.base_mint in too_old:
             continue
         addrs = pool_sets[pool.base_mint]
-        known = [reserves.get(a) for a in addrs if reserves.get(a) is not None]
-        reserve_now = float(sum(known)) if known else None
         try:
             hist = token_daily_history(client, pool.base_mint, addrs, pool.created_at, until_ts=until_ts)
-            rec = life_record(hist, pool.created_at, reserve_now, rules)
+            rec = life_record(hist, pool.created_at, rules)
         except Exception as exc:  # one bad token must not stop a 6,000-token run
             log.warning("skipping %s: %s", pool.base_mint, exc)
             continue
-        row = {**pool._asdict(), **rec.__dict__, "reserve_usd_now": reserve_now, "n_pools": len(addrs)}
+        row = {**pool._asdict(), **rec.__dict__, "n_pools": len(addrs)}
         if with_mint_check and pool.base_mint:
             try:
                 auth = mint_authorities(pool.base_mint)
@@ -136,7 +133,7 @@ def build_lives(
     lives = pd.DataFrame(rows)
     if lives.empty:
         return lives
-    lives = lives[lives["days_observed"] > 0].reset_index(drop=True)
+    lives = lives[lives["duration_days"] > 0].reset_index(drop=True)
     return add_traits(lives)
 
 

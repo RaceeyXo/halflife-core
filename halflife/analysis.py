@@ -177,6 +177,7 @@ def run_study(
         "rules": rules.__dict__,
         "model_spec": model_spec.__dict__,
         "traits_left_out": left_out,
+        "cohort": {"born_from": str(lives["created_at"].min()), "born_to": str(lives["created_at"].max())},
         "overall": km_summary(lives),
         "by_dex": by_group(lives, "dex_family"),
         "by_volume_band": by_group(lives, "volume_band"),

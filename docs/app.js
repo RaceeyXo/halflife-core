@@ -6,7 +6,6 @@ const CAUSES = [
   ["fade", "Fade", "Under $100 of volume a day for the quiet-run length"],
   ["collapse", "Collapse", "Price at or below 5% of its peak"],
   ["rug", "Rug", "A collapse with an 80%+ fall in one day"],
-  ["drained", "Drained", "Liquidity under $1,000 today"],
   ["stillborn", "Stillborn", "Never had a $100 day before it died"],
 ];
 const DEX = {
@@ -343,14 +342,14 @@ function renderMethod(study, meta) {
   $("rules").textContent =
     `Fade: under $${r.min_daily_volume_usd} of volume a day for ${r.quiet_days} days in a row. ` +
     `Collapse: price at or below ${r.collapse_fraction * 100}% of its peak; a rug if it fell ${r.rug_one_day_drop * 100}%+ in one day. ` +
-    `Drained: under $${num(r.min_liquidity_usd)} of liquidity today. ` +
     `Stillborn: any of these in a token that never had a $${r.min_daily_volume_usd} day. Death is the first day a rule fires.`;
   const o = study.overall;
   const limits = [
     `Followed for at most ${days(o.max_follow_up_days)} so far. Survival beyond that is shown as not yet observable, never extrapolated.`,
     `A token counts as faded after ${r.quiet_days} quiet days, not 7, so deaths are observable before the deadline. On 265 older pools, 10% of tokens quiet for 3 days later traded over $1,000 on 3+ days, against 5% after 7 days.`,
     `Tokens with a pool older than their captured launch pool are left out: their real birth is unknown.`,
-    `"Drained" reads today's liquidity, because CoinGecko has no liquidity history for pools.`,
+    `A fade takes ${r.quiet_days} days to confirm, so each token's last ${r.quiet_days - 1} days are left out, for every cause of death. Counting them would make tokens that had just gone quiet look like survivors.`,
+    ...(study.cohort ? [`Tokens born ${utc(study.cohort.born_from)} to ${utc(study.cohort.born_to)}. A few days of launches, so results can differ in other market conditions.`] : []),
     `A launch trait enters the model only with ${study.model_spec.min_trait_tokens}+ tokens and ${study.model_spec.min_trait_deaths}+ deaths on each side.`,
   ];
   $("limits").innerHTML = limits.map((t) => `<li>${t}</li>`).join("");

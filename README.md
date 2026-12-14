@@ -29,8 +29,7 @@ written from 8 Dec 2026.
 2. **Read each life.** `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` gives daily
    price and volume from birth, and keeps serving pools Megafilter has dropped. CoinGecko
    sends no candle for a day without trades and none after a pool's last trade, so those
-   days are filled with zero volume at the last close up to the data cut-off. Today's
-   liquidity comes from `/onchain/networks/solana/pools/multi/{addresses}`.
+   days are filled with zero volume at the last close up to the data cut-off.
 3. **Apply the death rules** (all published, all parameters in `halflife/config.py`):
    - **fade:** daily volume under $100 for 3 days in a row; death is the first quiet day.
      Three days rather than seven so that fade deaths among cohorts captured from 9 Dec 2026
@@ -38,12 +37,14 @@ written from 8 Dec 2026.
      pools quiet for 3 days later traded over $1,000 on 3+ days, against 5% after 7 days.
    - **collapse:** close at or below 5% of its running peak.
    - **rug:** a collapse in which the price fell 80% or more in one day.
-   - **drained:** liquidity today under $1,000 with no other rule fired; death is the day
-     after the last day with real volume.
    - **stillborn:** a death by any rule above, in a token that never had a $100 day before
      it died. It never really launched; the death day is unchanged, only the cause differs.
-   A token still alive at the cut-off is **right-censored**: it counts as alive for the days
-   observed and no more.
+   A fade takes 3 days to confirm, so each token's last 2 days are left out of the study, for
+   every rule. A token not known to be dead by then is **right-censored** midway through its
+   last confirmed day: it counts as alive up to there and no more. Counting the last 2 days
+   would make tokens that had just gone quiet look like survivors, and recent launches look
+   safer than older ones. A token enters once 2 of its days are confirmed, so one-day
+   survival is observed for every token.
 4. **Estimate survival.** Kaplanâ€“Meier curves with 95% Greenwood bands (log(-log)
    transform), log-rank tests between cohorts, and a Cox model on launch traits.
 5. **Validate out of time.** Fit on older tokens, test on newer ones: Harrell's C-index and
@@ -61,14 +62,14 @@ largest DEX family is folded into it. Traits left out are listed, with the reaso
 ### How CoinGecko API is used
 
 CoinGecko API supplies every market figure in the study: who was born, how each token
-traded, and how much liquidity is left. Without it there is no product.
+traded, and which pools it moved to. Without it there is no product.
 
 | Endpoint | Powers |
 | --- | --- |
 | `/onchain/pools/megafilter` | Cohort discovery, pool age, DEX, current liquidity |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Each token's daily life history |
 | `/onchain/networks/solana/tokens/{token}/pools` | All of a token's pools, so a launchpad graduate is not counted dead |
-| `/onchain/networks/solana/pools/multi/{addresses}` | Today's liquidity for the drained rule |
+| `/onchain/networks/solana/pools/multi/{addresses}` | Current pool state, checked by `scripts/day1_check.py` |
 | `/onchain/networks/solana/tokens/{token}/holders_chart` | Holder history (in the engine, not used by the published study) |
 
 ### How Solana is used

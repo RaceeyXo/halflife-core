@@ -200,7 +200,7 @@ def test_graduated_token_is_alive_not_faded():
     lives = build_lives(pools, client, until_ts=UNTIL, progress_every=0)
     row = lives.iloc[0]
     assert row["event"] == 0 and row["days_observed"] == 11
-    assert row["n_pools"] == 2 and row["reserve_usd_now"] == 80000.0
+    assert row["n_pools"] == 2
     assert row["dex_family"] == "pumpswap" and row["dex"] == "pump-fun"  # launch traits kept
     assert all(p.get("token") == "GRAD" for path, p, _ in client.calls if "ohlcv" in path)
 

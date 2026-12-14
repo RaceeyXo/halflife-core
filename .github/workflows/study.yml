@@ -12,12 +12,28 @@ on:
       horizon:
         description: Calibration horizon in days (within the test tokens' follow-up)
         default: "1"
+      not_before:
+        description: UTC time to wait for before starting, e.g. 2026-12-15T00:20 (blank = now)
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - env:
+          NOT_BEFORE: ${{ inputs.not_before }}
+        run: |
+          [ -z "$NOT_BEFORE" ] && exit 0
+          s=$(( $(date -u -d "$NOT_BEFORE" +%s) - $(date -u +%s) ))
+          echo "waiting ${s}s"
+          [ "$s" -gt 0 ] && sleep "$s" || true
+
   study:
+    needs: wait
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

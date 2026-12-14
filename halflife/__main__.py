@@ -62,12 +62,15 @@ def cmd_collect(args) -> None:
     known_pools = pools.groupby("base_mint")["pool_address"].apply(list).to_dict() if not pools.empty else {}
     pools = first_pool_per_token(pools)
     # One cut-off for the whole run, so a run that crosses midnight UTC follows every token
-    # to the same day. Tokens born after it have no complete day to observe yet.
+    # to the same day. Tokens born too recently to have their first days confirmed are left out.
     until_ts = (int(time.time()) // DAY) * DAY
     if not pools.empty:
         born = pd.to_datetime(pools["created_at"], utc=True, errors="coerce")
-        pools = pools[born < pd.Timestamp(until_ts, unit="s", tz="UTC")].reset_index(drop=True)
-        logging.info("following %d tokens born before the cut-off %s", len(pools), pd.Timestamp(until_ts, unit="s").date())
+        wait_days = config.MIN_CONFIRMED_DAYS + config.DEFAULT_RULES.quiet_days - 2
+        born_before = pd.Timestamp(until_ts, unit="s", tz="UTC") - pd.Timedelta(days=wait_days)
+        pools = pools[born < born_before].reset_index(drop=True)
+        logging.info("following %d tokens born before %s to the cut-off %s", len(pools),
+                     born_before.date(), pd.Timestamp(until_ts, unit="s").date())
     if args.limit:
         pools = pools.head(args.limit)
     pools.to_csv(config.DATA_DIR / "pools.csv", index=False)

@@ -107,24 +107,41 @@ def test_slow_collapse():
 
 
 def test_alive_is_censored():
-    rec = life_record(_hist([1.0] * 30, [50_000] * 30), "2026-09-01T00:00:00Z", reserve_usd_now=200_000)
-    assert rec.event == 0 and rec.duration_days == 30
+    rec = life_record(_hist([1.0] * 30, [50_000] * 30), "2026-09-01T00:00:00Z")
+    assert rec.event == 0 and rec.duration_days == 27.5  # the last 2 days are not confirmed yet
 
 
 def test_recent_quiet_run_not_yet_dead():
     q = DEFAULT_RULES.quiet_days
     vol = [50_000] * 20 + [0] * (q - 1)  # one quiet day short: not enough to call it
-    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
+    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z")
     assert rec.event == 0
     vol = [50_000] * 20 + [0] * q  # a full quiet run: dead on its first day
-    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z", reserve_usd_now=50_000)
+    rec = life_record(_hist([1.0] * len(vol), vol), "2026-09-01T00:00:00Z")
     assert rec.event == 1 and rec.cause == "fade" and rec.duration_days == 20
 
 
-def test_drained_uses_last_active_day():
-    vol = [50_000] * 8 + [150, 150, 0]
-    rec = life_record(_hist([1.0] * 11, vol), "2026-09-01T00:00:00Z", reserve_usd_now=200)
-    assert rec.event == 1 and rec.cause == "drained" and rec.duration_days == 10
+def test_young_token_that_went_quiet_is_not_counted_as_a_survivor():
+    """Quiet for 2 of its 4 days: not a death yet, and not evidence of two more days alive.
+    Censored at mid day 1, its last confirmed day, not at day 4."""
+    rec = life_record(_hist([1.0] * 4, [50_000, 50_000, 0, 0]), "2026-09-01T00:00:00Z")
+    assert rec.event == 0 and rec.duration_days == 1.5 and rec.days_observed == 4
+
+
+def test_every_rule_stops_at_the_last_confirmed_day():
+    """A price collapse in the unconfirmed days is left out too, or recent deaths would be
+    counted by cause."""
+    rec = life_record(_hist([1.0, 1.0, 1.0, 0.01], [50_000] * 4), "2026-09-01T00:00:00Z")
+    assert rec.event == 0 and rec.duration_days == 1.5
+
+
+def test_survival_does_not_depend_on_how_recent_the_launch_is():
+    """Same fate for every token (half go quiet on day 1), three launch days: each cohort
+    must show the same day-1 survival."""
+    for n_obs in (4, 5, 6):
+        recs = [life_record(_hist([1.0] * n_obs, [9_000] + [v] * (n_obs - 1)), "2026-09-01T00:00:00Z") for v in (0, 9_000)]
+        km = kaplan_meier([r.duration_days for r in recs], [r.event for r in recs])
+        assert km.at(1) == pytest.approx(0.5)
 
 
 # ---------------------------------------------------------------- study + export
@@ -158,12 +175,12 @@ def test_survival_not_reported_past_follow_up():
 
 
 def test_never_launched_token_is_stillborn():
-    rec = life_record(_hist([1.0] * 5, [40, 10, 0, 0, 0]), "2026-09-01T00:00:00Z", reserve_usd_now=20)
+    rec = life_record(_hist([1.0] * 5, [40, 10, 0, 0, 0]), "2026-09-01T00:00:00Z")
     assert rec.event == 1 and rec.cause == "stillborn" and rec.duration_days == 0.5
 
 
 def test_day_zero_rug_with_volume_is_not_stillborn():
-    rec = life_record(_hist([1.0, 0.01, 0.01], [90_000, 0, 0]), "2026-09-01T00:00:00Z", reserve_usd_now=20)
+    rec = life_record(_hist([1.0, 0.01, 0.01, 0.01], [90_000, 500, 0, 0]), "2026-09-01T00:00:00Z")
     assert rec.cause == "rug"
 
 

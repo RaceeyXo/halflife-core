@@ -46,11 +46,13 @@ class DeathRules:
     collapse_fraction: float = 0.05
     # A collapse counts as a rug when the price falls this far within a single day.
     rug_one_day_drop: float = 0.80
-    # Rule 3 (drained): current liquidity below this, used only for the final observed day,
-    # because pool OHLCV has no liquidity history.
-    min_liquidity_usd: float = 1_000.0
     # Cause "stillborn": whichever rule fired, the token never had a day with at least
     # `min_daily_volume_usd` of volume up to its death. The death day is unchanged.
+
+
+# A token enters the study only once this many of its days are confirmed (see death.py), so
+# one-day survival is observed for every token. The cut depends on launch date alone.
+MIN_CONFIRMED_DAYS = 2
 
 
 @dataclass(frozen=True)

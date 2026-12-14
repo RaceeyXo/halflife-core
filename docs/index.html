@@ -77,8 +77,8 @@
         <li><strong>Follow each token across all its pools.</strong> Launchpad tokens move pools
           when they graduate (pump.fun to PumpSwap, Meteora DBC to DAMM v2). A token's life is
           the combined daily volume of all its pools, priced in the token.</li>
-        <li><strong>Apply published death rules.</strong> <span id="rules"></span> Tokens alive at
-          the cut-off are censored: they count as alive for the days observed and no more.</li>
+        <li><strong>Apply published death rules.</strong> <span id="rules"></span> Tokens not
+          known to be dead are censored: they count as alive up to their last confirmed day and no more.</li>
         <li><strong>Estimate.</strong> Kaplan–Meier curves with 95% Greenwood bands, log-rank
           tests between groups, and a Cox proportional-hazards model on launch-day traits.</li>
       </ol>

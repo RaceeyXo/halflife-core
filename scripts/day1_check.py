@@ -155,7 +155,7 @@ def main() -> int:
         raw = timed("ohlcv", pool_candles, client, target.pool_address, target.created_at,
                     until_ts=until, token=target.base_mint, use_cache=False)
         filled = fill_quiet_days(raw, until) if not raw.empty else raw
-        rec = life_record(filled, target.created_at, target.reserve_usd_now)
+        rec = life_record(filled, target.created_at)
         verdict(
             "ohlcv_quiet_days",
             bool(len(raw)),

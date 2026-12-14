@@ -1,8 +1,12 @@
 """Turn a pool's daily history into one survival record: how long it lived, whether it died,
 and what killed it.
 
-Time zero is the pool's creation day. A token still alive at the last observed day is
-right-censored: it counts as alive for the days observed and no more.
+Time zero is the pool's creation day. A fade is only known once `quiet_days` quiet days have
+passed, so whether a token died on one of the last `quiet_days - 1` observed days is unknown.
+Those days are outside the study for every rule: deaths on them are not counted, and a
+survivor is right-censored in the middle of its last confirmed day. Censoring at the last
+observed day instead would count tokens that had just gone quiet as alive, and would make
+recent launches look like survivors.
 """
 
 from __future__ import annotations
@@ -17,9 +21,9 @@ from .config import DEFAULT_RULES, DeathRules
 
 @dataclass
 class LifeRecord:
-    duration_days: float  # days from birth to death, or to the last observed day if censored
+    duration_days: float  # days from birth to death, or to mid last confirmed day if censored
     event: int  # 1 = died, 0 = still alive at the data cut-off (censored)
-    cause: str | None  # "fade", "collapse", "rug", "drained", "stillborn" or None
+    cause: str | None  # "fade", "collapse", "rug", "stillborn" or None
     birth_date: pd.Timestamp | None
     death_date: pd.Timestamp | None
     days_observed: int
@@ -52,7 +56,6 @@ def _first_collapse(close: np.ndarray, fraction: float) -> int | None:
 def life_record(
     history: pd.DataFrame,
     created_at: str | pd.Timestamp | None = None,
-    reserve_usd_now: float | None = None,
     rules: DeathRules = DEFAULT_RULES,
 ) -> LifeRecord:
     """Apply the death rules to one pool's daily history (columns: date, high, low, close,
@@ -73,6 +76,9 @@ def life_record(
     close = h["close"].to_numpy(dtype=float)
     n_obs = int(day_index[-1]) + 1
 
+    # Days on which a death by any rule would be known by now.
+    confirmed = n_obs - rules.quiet_days + 1
+
     candidates: list[tuple[int, str]] = []
 
     fade = _first_quiet_run(volume, rules.min_daily_volume_usd, rules.quiet_days)
@@ -85,11 +91,7 @@ def life_record(
         one_day = (prev - close[collapse]) / prev if prev and prev > 0 else 0.0
         candidates.append((collapse, "rug" if one_day >= rules.rug_one_day_drop else "collapse"))
 
-    if not candidates and reserve_usd_now is not None and reserve_usd_now < rules.min_liquidity_usd:
-        active = np.where(volume >= rules.min_daily_volume_usd)[0]
-        drained_at = int(active[-1]) + 1 if active.size else 0
-        drained_at = min(drained_at, len(h) - 1)
-        candidates.append((drained_at, "drained"))
+    candidates = [c for c in candidates if day_index[c[0]] < confirmed]
 
     peak = float(np.nanmax(close)) if np.isfinite(close).any() else None
     d1 = h.iloc[0]
@@ -103,7 +105,7 @@ def life_record(
         idx, cause = min(candidates, key=lambda c: c[0])
         # A token that never traded the minimum daily volume before it died never really
         # launched. Same death day; its own cause, so abandoned launches are not read as
-        # rugs or drains.
+        # rugs or fades.
         if not (volume[: idx + 1] >= rules.min_daily_volume_usd).any():
             cause = "stillborn"
         death_day = int(day_index[idx])
@@ -113,4 +115,4 @@ def life_record(
             duration, 1, cause, birth, birth + pd.Timedelta(days=death_day), n_obs,
             peak, float(volume[0]), d1_range,
         )
-    return LifeRecord(float(n_obs), 0, None, birth, None, n_obs, peak, float(volume[0]), d1_range)
+    return LifeRecord(max(confirmed - 0.5, 0.0), 0, None, birth, None, n_obs, peak, float(volume[0]), d1_range)
