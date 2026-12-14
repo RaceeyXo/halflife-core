@@ -1,0 +1,50 @@
+# Follow a hash sample of the birth registry to the last complete UTC day and fit the study.
+# Run by hand. The result (study.json, model.json: aggregates only) is a run artifact, to be
+# published with scripts/build_site.py. Token-level data is not uploaded.
+name: study
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample_fraction:
+        description: Share of registry tokens to follow
+        default: "0.05"
+      horizon:
+        description: Calibration horizon in days (within the test tokens' follow-up)
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: registry
+          path: data/registry
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Follow the sampled tokens
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_KEY_TYPE: ${{ vars.COINGECKO_KEY_TYPE || 'pro' }}
+          COINGECKO_MAX_RPM: "230"  # leaves room for the hourly capture under the 500 limit
+          FRACTION: ${{ inputs.sample_fraction }}
+        run: python -m halflife collect --registry data/registry --sample-fraction "$FRACTION"
+      - name: Fit
+        env:
+          HORIZON: ${{ inputs.horizon }}
+        run: python -m halflife fit --horizon "$HORIZON"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study
+          path: |
+            out/study.json
+            out/model.json

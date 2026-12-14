@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -21,7 +22,7 @@ from . import config, registry
 from .analysis import run_study, write_outputs
 from .client import CoinGeckoClient
 from .dataset import build_lives, first_pool_per_token, select_columns
-from .fetch import discover_cohort, iter_capture_windows
+from .fetch import DAY, discover_cohort, iter_capture_windows
 from .score import SavedModel
 
 
@@ -60,10 +61,17 @@ def cmd_collect(args) -> None:
         logging.info("discovered %d pools", len(pools))
     known_pools = pools.groupby("base_mint")["pool_address"].apply(list).to_dict() if not pools.empty else {}
     pools = first_pool_per_token(pools)
+    # One cut-off for the whole run, so a run that crosses midnight UTC follows every token
+    # to the same day. Tokens born after it have no complete day to observe yet.
+    until_ts = (int(time.time()) // DAY) * DAY
+    if not pools.empty:
+        born = pd.to_datetime(pools["created_at"], utc=True, errors="coerce")
+        pools = pools[born < pd.Timestamp(until_ts, unit="s", tz="UTC")].reset_index(drop=True)
+        logging.info("following %d tokens born before the cut-off %s", len(pools), pd.Timestamp(until_ts, unit="s").date())
     if args.limit:
         pools = pools.head(args.limit)
     pools.to_csv(config.DATA_DIR / "pools.csv", index=False)
-    lives = build_lives(pools, client, known_pools=known_pools, with_mint_check=args.mint_check)
+    lives = build_lives(pools, client, known_pools=known_pools, until_ts=until_ts, with_mint_check=args.mint_check)
     select_columns(lives, extra=["mint_authority_set", "freeze_authority_set", "age_hours_at_capture"]).to_csv(
         config.DATA_DIR / "lives.csv", index=False
     )
