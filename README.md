@@ -31,6 +31,13 @@ A hash sample of 11,098 Solana tokens launched 9-11 Dec 2026, followed to 15 Dec
 Full results: [study.json](docs/data/study.json), shown on the
 [Half-Life Index](https://raceeyxo.github.io/halflife-core/).
 
+### Screenshots
+
+| | |
+| --- | --- |
+| ![Headline and survival curve](docs/screenshots/1-survival.png) | ![Causes of death and survival by venue](docs/screenshots/2-causes-and-venues.png) |
+| ![Launch traits that predict an early death](docs/screenshots/3-launch-traits.png) | ![Why tokens must be captured at birth](docs/screenshots/4-megafilter-bias.png) |
+
 ## How it works
 
 1. **Capture births while they are young.** `GET /onchain/pools/megafilter` with
