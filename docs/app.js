@@ -105,10 +105,12 @@ function renderHero(o) {
     return;
   }
   const v = o.survival_at[h];
-  $("hero-figure").textContent = pct(1 - v.s, 0);
+  // Near 0% or 100%, whole percents hide the interval: show one decimal there.
+  const d = Math.min(v.s, 1 - v.s) < 0.05 ? 1 : 0;
+  $("hero-figure").textContent = pct(1 - v.s, d);
   $("hero-caption").innerHTML =
     `of new Solana tokens were dead within ${HORIZON_WORDS[h] || `${h} days`} of launch ` +
-    `<span class="ci">(95% CI ${pct(1 - v.upper, 0)}–${pct(1 - v.lower, 0)})</span>. ` +
+    `<span class="ci">(95% CI ${pct(1 - v.upper, d)}–${pct(1 - v.lower, d)})</span>. ` +
     `${num(o.n)} tokens followed for up to ${days(o.max_follow_up_days)}; ${num(o.deaths)} died.`;
 }
 
