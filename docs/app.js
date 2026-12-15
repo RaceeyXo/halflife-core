@@ -350,6 +350,7 @@ function renderMethod(study, meta) {
     `Tokens with a pool older than their captured launch pool are left out: their real birth is unknown.`,
     `A fade takes ${r.quiet_days} days to confirm, so each token's last ${r.quiet_days - 1} days are left out, for every cause of death. Counting them would make tokens that had just gone quiet look like survivors.`,
     ...(study.cohort ? [`Tokens born ${utc(study.cohort.born_from)} to ${utc(study.cohort.born_to)}. A few days of launches, so results can differ in other market conditions.`] : []),
+    ...(study.validation ? [`The model ranks tokens well on newer launches (C-index ${study.validation.c_index_test.toFixed(2)}, flattered because launch-day volume also decides whether a token is stillborn), but its survival probabilities run far too high. Read the hazard ratios as directions, not odds.`] : []),
     `A launch trait enters the model only with ${study.model_spec.min_trait_tokens}+ tokens and ${study.model_spec.min_trait_deaths}+ deaths on each side.`,
   ];
   $("limits").innerHTML = limits.map((t) => `<li>${t}</li>`).join("");

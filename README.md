@@ -2,17 +2,34 @@
 
 **An actuarial life table for Solana tokens.** Half-Life measures how long Solana tokens
 survive after launch, what kills them, and which launch traits predict an early death. It
-uses survival analysis (Kaplanâ€“Meier, log-rank, Cox proportional hazards) on CoinGecko
+uses survival analysis (Kaplan–Meier, log-rank, Cox proportional hazards) on CoinGecko
 onchain data.
 
 **Live site: [Half-Life Index](https://raceeyxo.github.io/halflife-core/)**, a public research
 site for anyone who trades, lists or writes about new Solana tokens and wants base rates
 instead of anecdotes. This repo holds both the engine and the site.
 
-Built for **Long Tail: a CoinGecko API Hackathon on Solana** (1â€“15 Dec 2026). All code was
+Built for **Long Tail: a CoinGecko API Hackathon on Solana** (1–15 Dec 2026). All code was
 written from 8 Dec 2026.
 
 > Powered by [CoinGecko API](https://www.coingecko.com/en/api/).
+
+## Findings (study of 15 Dec 2026)
+
+A hash sample of 11,098 Solana tokens launched 9-11 Dec 2026, followed to 15 Dec:
+
+- **96.3% were dead within a day** of launch (95% CI 96.0-96.7%), and **99.1% within three
+  days** (98.7-99.4%). A death here is three days in a row under $100 of trading, or a
+  price collapse; most are quiet fades.
+- **30% never really launched:** they never had a $100 day ("stillborn").
+- **Venue matters.** Alive after one day: Raydium 9.0%, pump.fun/PumpSwap 3.6%, Meteora 1.6%
+  (log-rank p < 10^-22).
+- **Day-1 volume helps, up to a point.** Alive after one day: 2.6% under $10k of day-1
+  volume, 14.9% at $10k-100k, 13.1% over $100k. In the Cox model each 10x more day-1 volume
+  cuts the hazard by 43% (HR 0.57, 95% CI 0.56-0.59).
+
+Full results: [study.json](docs/data/study.json), shown on the
+[Half-Life Index](https://raceeyxo.github.io/halflife-core/).
 
 ## How it works
 
@@ -45,10 +62,14 @@ written from 8 Dec 2026.
    would make tokens that had just gone quiet look like survivors, and recent launches look
    safer than older ones. A token enters once 2 of its days are confirmed, so one-day
    survival is observed for every token.
-4. **Estimate survival.** Kaplanâ€“Meier curves with 95% Greenwood bands (log(-log)
+4. **Estimate survival.** Kaplan–Meier curves with 95% Greenwood bands (log(-log)
    transform), log-rank tests between cohorts, and a Cox model on launch traits.
 5. **Validate out of time.** Fit on older tokens, test on newer ones: Harrell's C-index and
-   a calibration table (predicted vs Kaplanâ€“Meier observed survival, by decile).
+   a calibration table (predicted vs Kaplan–Meier observed survival, by decile). In the
+   15 Dec study the model ranks tokens well (C-index 0.97, flattered because a token's
+   launch-day volume also decides whether it is stillborn) but its probabilities are far
+   too high: it predicts 30% one-day survival where 1.5% was observed. Read its scores as
+   a ranking, not as odds.
 6. **Score live tokens.** `model.json` holds the coefficients and Breslow baseline, so any
    token gets P(alive in 30 days | alive now at age a, traits) without refitting.
 
