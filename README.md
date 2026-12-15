@@ -33,10 +33,11 @@ Full results: [study.json](docs/data/study.json), shown on the
 
 ### Screenshots
 
-| | |
-| --- | --- |
-| ![Headline and survival curve](docs/screenshots/1-survival.png) | ![Causes of death and survival by venue](docs/screenshots/2-causes-and-venues.png) |
-| ![Launch traits that predict an early death](docs/screenshots/3-launch-traits.png) | ![Why tokens must be captured at birth](docs/screenshots/4-megafilter-bias.png) |
+![Overview: headline, dead-within meters, births captured, median life](docs/screenshots/1-overview.png)
+![Survival curve, causes of death, totals and launch venues](docs/screenshots/2-curve-causes-venues.png)
+![Launch traits, launch-day volume and the Megafilter survivorship test](docs/screenshots/3-traits-volume-megafilter.png)
+
+<img src="docs/screenshots/4-phone.png" alt="The site on a phone" width="260">
 
 ## How it works
 
